@@ -82,10 +82,10 @@ an RF range, which is checked against the signed tuning. A successful
 lookup returns the full-band voltages over the requested time interval
 and the signed baseband endpoints for the requested RF range.
 
-Run an offline replay with an installed copy of the package:
+Run an offline replay from any directory after installing the package:
 
 ```sh
-python tools/voltage_replay.py path/to/manifest.json > evidence.jsonl
+seti-rf-replay path/to/manifest.json > evidence.jsonl
 ```
 
 The manifest contains a `stream` object matching `VoltageStream`, an
@@ -99,3 +99,8 @@ and select the `gps_l1_ca` probe with `probe`.
 
 The output contributes one JSON record per candidate, including the
 original candidate record, lookup status, and any probe result or error.
+
+The GPS probe checks whether the requested RF interval overlaps the GPS L1
+C/A main lobe. A match identifies a GPS code somewhere in the sampled
+voltage cutout. A second signal can occupy the same interval. Each
+candidate keeps its identifier when a probe is unknown or fails.
