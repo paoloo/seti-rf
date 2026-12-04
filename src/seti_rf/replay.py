@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from seti_rf.modulation import probe_modulation
 from seti_rf.signal import rfi
 from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
 
@@ -32,7 +33,7 @@ def replay(path):
     manifest = json.loads(path.read_text())
     stream = VoltageStream(**manifest["stream"])
     history = VoltageHistory(stream, manifest["capacity_samples"])
-    probes = {"gps_l1_ca": probe_gps}
+    probes = {"gps_l1_ca": probe_gps, "modulation_decoders": probe_modulation}
     for event in manifest["events"]:
         if event["type"] == "chunk":
             source = path.parent / event["path"]

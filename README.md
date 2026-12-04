@@ -159,3 +159,16 @@ are channel **edges** and `flipped=True` puts the highest frequency at the
 left. Use `start_s` on `track_event` when the cutout starts later on the
 display timeline. Reference coincidence changes the review priority. The
 waveform decoder reports source identifications separately.
+
+### Modulation and decoded evidence for a voltage candidate
+
+Use `"probe": "modulation_decoders"` on a candidate in a CF32 replay manifest.
+Its RF limits select the samples in frequency and its midpoint supplies the
+receiver tuning. Use a positive bandwidth below half the IQ sample rate.
+The probe returns the spectral family, the family after checking keying, the
+decoder order, and readings from Morse, differential PSK31 and (for candidate
+bands wider than 4 kHz) the 1200-baud, ±2 kHz POCSAG profile. Morse and PSK31
+readings carry `text_hypothesis`; `supported` means the keying is compatible.
+A POCSAG `checked_address` has passed framing, BCH and parity checks.
+Applications can show these fields beside the original candidate. Each replay
+record retains its own identifier and RF interval.
