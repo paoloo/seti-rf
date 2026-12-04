@@ -44,3 +44,16 @@ def test_edges_do_not_wrap():
 def test_rejects_incompatible_cutouts():
     with pytest.raises(ValueError, match="aligned"):
         search_tracks(np.ones((3, 128)), np.ones((4, 128)))
+
+
+def test_reference_gate_can_stay_fixed_when_target_threshold_changes():
+    rng = np.random.default_rng(812)
+    on, off = rng.normal(size=(2, 12, 256))
+    on[:, 80] += 45
+    off[:, 80] += 7
+    hit, = search_tracks(on, off, threshold=50)
+    fixed, = search_tracks(on, off, threshold=50, reference_threshold=8)
+    assert hit.first == fixed.first == 80 and hit.score == fixed.score
+    assert hit.integrated_ratio == -np.inf and fixed.integrated_ratio > 0
+    with pytest.raises(ValueError, match="reference_threshold"):
+        search_tracks(on, off, reference_threshold=np.nan)

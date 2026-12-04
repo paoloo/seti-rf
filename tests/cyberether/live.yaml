@@ -46,7 +46,6 @@ graph:
         GPS_CENTER_HZ = 1_575_420_000
         DM = 219.81
         LINE = 10
-        GPS_HALF_MHZ = 1.023
         SWEEP_SEGMENTS = 8
         PACKET = struct.Struct('<IIdd')
 
@@ -73,7 +72,7 @@ graph:
                                key=lambda hit: hit.peak_to_secondary)
                     satellites.append({**asdict(best), "matching_epochs": count})
             if satellites:
-                return {"kind": "gps_l1_ca", "classification": "human_made",
+                return {"kind": "gps_l1_ca", "source": "gps_iq", "classification": "human_made",
                         "time_s": 0.0, "center_hz": GPS_CENTER_HZ, "satellites": satellites}
 
 
@@ -99,7 +98,6 @@ graph:
                 self.baseline = None
                 self.waterfall = None
                 self.image_end_s = 0.0
-                self.gps_s = 0.0
 
             def feed(self, packet):
                 start, count, dt, first_rf = PACKET.unpack_from(packet)
@@ -112,14 +110,10 @@ graph:
                                      offset=PACKET.size).reshape(count, CHANNELS)
                 if start == 0:
                     iq = np.frombuffer(packet, dtype="<i2", offset=PACKET.size + ROWS * CHANNELS * 2)
-                    self.gps_s = len(iq) / 2 / GPS_RATE
                     self.gps = self.pool.submit(detect_gps, iq.copy())
                 if self.gps is not None and self.gps.done():
                     event = self.gps.result()
                     if event:
-                        center = event["center_hz"] / 1e6
-                        event["regions"] = [[event["time_s"], event["time_s"] + self.gps_s,
-                                             center - GPS_HALF_MHZ, center + GPS_HALF_MHZ]]
                         self.events.append(event)
                     self.gps = None
 
@@ -136,20 +130,25 @@ graph:
                 medians = np.maximum(np.median(data, axis=1), 1)
                 peaks = data.argmax(axis=1)
                 active = np.flatnonzero(data[np.arange(count), peaks] >= medians * 10**.8)
-                carrier = next((event for event in self.events if event["kind"] == "pulsed_drifting_carrier"), None)
                 if len(active) and len(np.unique(peaks[active])) <= 8:
                     first_s, stop_s = (start + int(active[0])) * dt, (start + int(active[-1]) + 1) * dt
-                    low, high = float(rf[peaks[active]].min()) - .25, float(rf[peaks[active]].max()) + .25
-                    if carrier is None and len(active) >= 20:
-                        self.events.append({"kind": "pulsed_drifting_carrier", "classification": "human_made",
-                                            "time_s": first_s, "rf_mhz": float(rf[peaks[active[0]]]),
+                    # Each displayed column contains two native channels.
+                    pairs = peaks[active] // 2
+                    low = float(rf[2 * pairs.max() + 1]) - .25
+                    high = float(rf[2 * pairs.min()]) + .25
+                    region = next((e["regions"][-1] for e in reversed(self.events)
+                                   if e["kind"] == "pulsed_drifting_carrier"
+                                   and first_s - e["regions"][-1][1] <= .2
+                                   and low <= e["regions"][-1][3] + 5
+                                   and high >= e["regions"][-1][2] - 5), None)
+                    if region is not None and len(active) >= 5:
+                        region[1] = max(region[1], stop_s)
+                        region[2], region[3] = min(region[2], low), max(region[3], high)
+                    elif len(active) >= 20:
+                        self.events.append({"kind": "pulsed_drifting_carrier", "classification": "unknown",
+                                            "source": "ata_power", "time_s": first_s,
+                                            "rf_mhz": float(rf[peaks[active[0]]]),
                                             "regions": [[first_s, stop_s, low, high]]})
-                    elif carrier is not None and len(active) >= 5:
-                        # Grow the region while the same carrier stays on, so the box covers its drift.
-                        region = carrier["regions"][-1]
-                        if first_s - region[1] <= .2 and low - 5 <= region[3] and high + 5 >= region[2]:
-                            region[1] = max(region[1], stop_s)
-                            region[2], region[3] = min(region[2], low), max(region[3], high)
 
                 if self.baseline is None:
                     self.raw = np.concatenate((self.raw, data))
@@ -180,7 +179,7 @@ graph:
                         if scale > 0 and (scores[peak] - median) / scale >= 6:
                             arrival = (self.profile_start + first + peak) * dt
                             self.events.append({"kind": "dispersed_pulse", "classification": "unknown",
-                                                "time_s": arrival, "dm_pc_cm3": DM,
+                                                "source": "ata_power", "time_s": arrival, "dm_pc_cm3": DM,
                                                 "regions": sweep_regions(arrival, rf, delays * dt, width * dt)})
                     self.scores = np.concatenate((self.scores, scores))[-4000:]
                     trim = stop - half
@@ -196,7 +195,7 @@ graph:
                 return {"time_s": seconds, "events": self.events}, rgb
 
             def boxes(self):
-                return self.waterfall.boxes(self.image_end_s, self.events)
+                return self.waterfall.boxes(self.image_end_s, (e for e in self.events if e["source"] == "ata_power"))
 
 
         def compute(ctx):
@@ -272,9 +271,9 @@ graph:
 
         ATA waterfall · 1064–1735.5 MHz · newest data at bottom
 
-        | Detection | Classification | Time (s) |
-        |---|---|---:|
-        | ${env.live.events[*].kind} | ${env.live.events[*].classification} | ${env.live.events[*].time_s:.3f} |
+        | Detection | Source | Classification | Time (s) |
+        |---|---|---|---:|
+        | ${env.live.events[*].kind} | ${env.live.events[*].source} | ${env.live.events[*].classification} | ${env.live.events[*].time_s:.3f} |
     meta:
       node:
         x: 610

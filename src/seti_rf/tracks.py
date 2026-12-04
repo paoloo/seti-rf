@@ -50,14 +50,16 @@ def _path_sum(beam, offsets):
     return result
 
 
-def search_tracks(target, reference, *, max_displacement=None, threshold=8., contrast=.30):
+def search_tracks(target, reference, *, max_displacement=None, threshold=8., contrast=.30,
+                  reference_threshold=None):
     """Return ranked tracks in two simultaneous power arrays [time, channel].
 
     Supply aligned grids and mark unavailable samples with NaN. Search one
     integer endpoint per trial, including zero. By default the largest drift
     is one channel per integration. Scores use local median/MAD normalization.
     Flags require reference power comparable to target power in local noise
-    units. An unavailable reference measurement leaves the candidate for review.
+    units. The integrated reference gate defaults to the target threshold. Set
+    reference_threshold explicitly to vary the target operating point alone.
     """
     on, off = (np.asarray(x, dtype=float) for x in (target, reference))
     if on.ndim != 2 or on.shape != off.shape or on.shape[0] < 2 or on.shape[1] < 32:
@@ -68,6 +70,10 @@ def search_tracks(target, reference, *, max_displacement=None, threshold=8., con
         raise ValueError("max_displacement must be an integer within the band")
     if not np.isfinite(threshold) or threshold <= 0 or not np.isfinite(contrast) or contrast <= 0:
         raise ValueError("threshold and contrast must be finite and positive")
+    if reference_threshold is None:
+        reference_threshold = threshold
+    if not np.isfinite(reference_threshold) or reference_threshold <= 0:
+        raise ValueError("reference_threshold must be finite and positive")
     on, off = (_standardize(np.where(np.isfinite(x), x, np.nan)) for x in (on, off))
     best = np.full(width, -np.inf)
     drifts = np.zeros(width, dtype=int)
@@ -98,7 +104,7 @@ def search_tracks(target, reference, *, max_displacement=None, threshold=8., con
             if average <= 0 or channels.min() < 0 or channels.max() >= width:
                 continue
             ref = off[np.arange(rows), channels]
-            if np.all(np.isfinite(ref)) and ref.sum() / np.sqrt(rows) >= threshold:
+            if np.all(np.isfinite(ref)) and ref.sum() / np.sqrt(rows) >= reference_threshold:
                 integrated = max(integrated, ref.mean() / average)
             strong = np.isfinite(ref) & (ref >= 3.5) & (target_power > 0)
             if strong.sum() >= 2:

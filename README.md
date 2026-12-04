@@ -139,3 +139,23 @@ power. These ratios are sensitive to relative beam response and noise.
 The detector requires complete target tracks, tries one slope per integer end
 displacement, and merges competing peaks within twice the maximum displacement
 plus one channel at their starting frequencies. Closely spaced tracks may merge.
+
+Set `reference_threshold=8` to keep the integrated reference gate fixed when
+varying the target search threshold. To display a hit in CyberEther, pass its
+cutout grid to `track_event`. For the slice starting at row and channel zero
+above, keep its origin and set the grid dimensions to the array dimensions.
+
+```python
+from dataclasses import replace
+from seti_rf.cyberether import track_event
+
+cutout_grid = replace(grid, rows=beams[0].shape[0], channels=beams[0].shape[1])
+events = [track_event(hit, cutout_grid) for hit in search_tracks(*beams)]
+ctx.output_attrs[0]["boxes"] = waterfall.boxes(now_s, events)
+```
+
+Here `waterfall` describes the displayed pixel grid. Its frequency bounds
+are channel **edges** and `flipped=True` puts the highest frequency at the
+left. Use `start_s` on `track_event` when the cutout starts later on the
+display timeline. Reference coincidence changes the review priority. The
+waveform decoder reports source identifications separately.

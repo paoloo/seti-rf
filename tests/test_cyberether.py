@@ -51,3 +51,19 @@ def test_invalid_geometry_is_rejected():
         ScrollingWaterfall(0, 10, 0.01, 1.0, 2.0)
     with pytest.raises(ValueError):
         ScrollingWaterfall(10, 10, 0.01, 2.0, 1.0)
+
+
+@pytest.mark.parametrize("step", [-.5, .5])
+def test_track_event_uses_signed_grid_and_matches_rounded_drift(step):
+    from seti_rf.cyberether import track_event
+    from seti_rf.triage import DriftCandidate, Grid
+
+    grid = Grid(58900, 2, 100, step, 4, 5)
+    hit = DriftCandidate(3, -2, 17, .4, .2, True)
+    event = track_event(hit, grid, start_s=10)
+    assert event["priority"] == "lower" and event["classification"] == "unknown"
+    limits = sorted([100, 100 + 4 * step])
+    view = ScrollingWaterfall(4, 5, 2, limits[0] - .25, limits[1] + .25, flipped=step < 0)
+    boxes = view.boxes(18, [event])
+    assert [(b["x"], b["y"], b["width"], b["height"]) for b in boxes] == [
+        (3., 0., 1., 1.), (2., 1., 1., 2.), (1., 3., 1., 1.)]

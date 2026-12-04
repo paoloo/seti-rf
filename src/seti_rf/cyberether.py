@@ -15,13 +15,40 @@ are skipped.
 """
 from dataclasses import dataclass
 
-__all__ = ["CLASSIFICATION_COLORS", "DEFAULT_COLOR", "ScrollingWaterfall"]
+__all__ = ["CLASSIFICATION_COLORS", "DEFAULT_COLOR", "ScrollingWaterfall", "track_event"]
 
 CLASSIFICATION_COLORS = {
     "human_made": [1.0, 0.62, 0.1, 1.0],
     "unknown": [0.2, 1.0, 0.75, 1.0],
 }
 DEFAULT_COLOR = [1.0, 0.85, 0.2, 1.0]
+
+
+def track_event(hit, grid, *, start_s=0.0):
+    """Locate a search_tracks result on its input grid, in seconds and MHz.
+
+    start_s is the start of the cutout on the displayed timeline. Adjacent
+    integrations at the same fitted channel share one Frame rectangle.
+    """
+    if grid.rows < 2 or grid.channel_step_mhz == 0 or grid.integration_seconds <= 0:
+        raise ValueError("expected a drift search grid with time and frequency spacing")
+    if not all(0 <= k < grid.channels for k in (hit.first, hit.first + hit.displacement)):
+        raise ValueError("track endpoint outside the supplied grid")
+    half = abs(grid.channel_step_mhz) / 2
+    regions = []
+    previous = None
+    for row in range(grid.rows):
+        channel = hit.first + round(row / (grid.rows - 1) * hit.displacement)
+        stop = start_s + (row + 1) * grid.integration_seconds
+        if channel == previous:
+            regions[-1][1] = stop
+        else:
+            center = grid.first_channel_mhz + channel * grid.channel_step_mhz
+            regions.append([start_s + row * grid.integration_seconds, stop, center - half, center + half])
+            previous = channel
+    return {"kind": "reference_coincident_track" if hit.flagged else "narrowband_track",
+            "source": "paired_power", "classification": "unknown", "score": hit.score,
+            "priority": "lower" if hit.flagged else "review", "regions": regions}
 
 
 @dataclass(frozen=True)
