@@ -1,0 +1,9 @@
+Decisão antes de abrir os recortes de confirmação de 5 e 10 de julho de 2025.
+Desfecho primário: diferença no tamanho da fila turboSETI entre coincidência
+espacial e coincidência espacial OU evidência seti-rf em duas integrações
+da trilha a 3 dB. Contar perdas entre protegidos detectados e entre todos
+os injetados. Apresentar cada dia mesmo se a direção do efeito mudar.
+Primeiro scan de cada data, LoA.C0928, 12 primeiras integrações, 65536
+canais a partir de 16777216. Mesmas quatro geometrias e seis amplitudes.
+Sementes 711023 e 711024. Os dados de 5 de julho aqui são de outro scan
+e outra banda que o recorte da figura 8 da publicação do ATA.

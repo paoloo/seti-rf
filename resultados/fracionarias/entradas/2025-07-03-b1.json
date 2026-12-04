@@ -1,0 +1,25 @@
+{
+  "url": "https://bldata.berkeley.edu/ATLAS/ATA_ATLAS/2025-07-03-05:10:38/fil_60859_25484_38483581_JPLH_ATLAS_0001/LoA.C0928/fil_60859_25484_38483581_JPLH_ATLAS_0001-beam0001.fbh5",
+  "shape_original": [
+    19,
+    1,
+    50331648
+  ],
+  "rows": [
+    0,
+    12
+  ],
+  "channels": [
+    8388608,
+    8454144
+  ],
+  "data_sha256": "440a676fbef7c2a6c16db27f728a7da3866d8680bc362592dd4f91d569b396ad",
+  "tstart": 60859.294953703706,
+  "tsamp": 16.777216,
+  "fch1": 1303.7500009536743,
+  "foff": 1.9073486328125e-06,
+  "source_name": "b'JPLH_ATLAS'",
+  "src_raj": "18.052342666666668",
+  "src_dej": "-18.40718395209581",
+  "mask_sha256": "599c1bb5ffd4b87229a81958f33f1060821cd01cd7aa7ccafa0d862f4522f3f6"
+}

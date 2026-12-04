@@ -1,0 +1,224 @@
+diff --git a/README.md b/README.md
+index 82f210b..821d4ef 100644
+--- a/README.md
++++ b/README.md
+@@ -82,10 +82,10 @@ an RF range, which is checked against the signed tuning. A successful
+ lookup returns the full-band voltages over the requested time interval
+ and the signed baseband endpoints for the requested RF range.
+ 
+-Run an offline replay with an installed copy of the package:
++Run an offline replay from any directory after installing the package:
+ 
+ ```sh
+-python tools/voltage_replay.py path/to/manifest.json > evidence.jsonl
++seti-rf-replay path/to/manifest.json > evidence.jsonl
+ ```
+ 
+ The manifest contains a `stream` object matching `VoltageStream`, an
+@@ -99,3 +99,8 @@ and select the `gps_l1_ca` probe with `probe`.
+ 
+ The output contributes one JSON record per candidate, including the
+ original candidate record, lookup status, and any probe result or error.
++
++The GPS probe checks whether the requested RF interval overlaps the GPS L1
++C/A main lobe. A match identifies a GPS code somewhere in the sampled
++voltage cutout. A second signal can occupy the same interval. Each
++candidate keeps its identifier when a probe is unknown or fails.
+diff --git a/pyproject.toml b/pyproject.toml
+index def6e4b..0840202 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -16,6 +16,7 @@ dependencies = ["numpy>=1.24", "scipy>=1.11", "h5py>=3.9"]
+ dev = ["pytest>=8.0"]
+ 
+ [project.scripts]
++seti-rf-replay = "seti_rf.replay:main"
+ sigint-cli = "sigint.sigint_cli:main"
+ sigint-gui = "sigint.gui.app:main"
+ sigint-rfi = "sigint_rfi.cli:main"
+diff --git a/src/seti_rf/replay.py b/src/seti_rf/replay.py
+new file mode 100644
+index 0000000..f5667f8
+--- /dev/null
++++ b/src/seti_rf/replay.py
+@@ -0,0 +1,73 @@
++"""Replay sample-indexed CF32 chunks and candidate records from a JSON manifest."""
++
++import argparse
++from dataclasses import asdict
++import json
++from pathlib import Path
++
++import numpy as np
++
++from seti_rf.signal import rfi
++from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
++
++GPS_CENTER = 1_575_420_000
++
++
++def probe_gps(cutout):
++    stream = cutout.request.stream
++    center_offset = GPS_CENTER - stream.center_hz
++    if abs(center_offset) + 1_023_000 > stream.sample_rate_hz / 2:
++        raise ValueError("GPS L1 C/A main lobe does not fit the voltage bandwidth")
++    if (cutout.request.high_hz < GPS_CENTER - rfi.gps.CHIP_RATE_HZ
++            or cutout.request.low_hz > GPS_CENTER + rfi.gps.CHIP_RATE_HZ):
++        raise ValueError("candidate RF interval does not overlap the GPS L1 C/A main lobe")
++    samples = cutout.samples if stream.sideband == 1 else cutout.samples.conj()
++    if center_offset:
++        seconds = np.arange(samples.size) / stream.sample_rate_hz
++        samples = samples * np.exp(-2j * np.pi * center_offset * seconds)
++    return [asdict(hit) for hit in rfi.gps.acquire(samples, stream.sample_rate_hz)]
++
++
++def replay(path):
++    manifest = json.loads(path.read_text())
++    stream = VoltageStream(**manifest["stream"])
++    history = VoltageHistory(stream, manifest["capacity_samples"])
++    probes = {"gps_l1_ca": probe_gps}
++    for event in manifest["events"]:
++        if event["type"] == "chunk":
++            source = path.parent / event["path"]
++            count = event["sample_count"]
++            offset = event.get("file_sample", 0)
++            if count <= 0 or offset < 0:
++                raise ValueError("invalid chunk size or file offset")
++            samples = np.fromfile(source, dtype="<c8", count=count, offset=offset * 8)
++            if len(samples) != count:
++                raise ValueError(f"incomplete chunk in {source}")
++            history.append(event["first_sample"], samples)
++        elif event["type"] == "candidate":
++            candidate_stream = VoltageStream(**{**manifest["stream"], **event.get("stream", {})})
++            request = VoltageRequest(
++                event["id"], candidate_stream, event["first_sample"], event["stop_sample"],
++                event["low_hz"], event["high_hz"],
++            )
++            name = event.get("probe")
++            evidence = history.annotate(request, probes.get(name))
++            error = evidence.probe_error
++            if name is not None and name not in probes:
++                error = f"unknown probe: {name!r}"
++            yield {"candidate": event, "lookup": evidence.status.value,
++                   "probe_result": evidence.probe_result, "probe_error": error}
++        else:
++            raise ValueError(f"unknown event type: {event['type']!r}")
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("manifest", type=Path)
++    args = parser.parse_args()
++    for evidence in replay(args.manifest):
++        print(json.dumps(evidence, allow_nan=False))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_replay.py b/tests/test_replay.py
+new file mode 100644
+index 0000000..8ca5fdd
+--- /dev/null
++++ b/tests/test_replay.py
+@@ -0,0 +1,27 @@
++import json
++
++import numpy as np
++
++from seti_rf.replay import GPS_CENTER, replay
++
++
++def test_probe_errors_preserve_candidates_and_processing_order(tmp_path):
++    count = 4000
++    np.ones(count, dtype="<c8").tofile(tmp_path / "chunk.cf32")
++    candidate = {"type": "candidate", "first_sample": 0, "stop_sample": count,
++                 "low_hz": GPS_CENTER + 1_500_000, "high_hz": GPS_CENTER + 1_500_100}
++    events = [{"type": "chunk", "first_sample": 0, "sample_count": count, "path": "chunk.cf32"},
++              {**candidate, "id": "unknown", "probe": "future_probe"},
++              {**candidate, "id": "unrelated", "probe": "gps_l1_ca"},
++              {**candidate, "id": "later"}]
++    stream = {"observation": "obs", "beam": "0", "tuning": "L1", "polarization": "X",
++              "sample_rate_hz": 4_000_000, "center_hz": GPS_CENTER}
++    path = tmp_path / "manifest.json"
++    path.write_text(json.dumps({"stream": stream, "capacity_samples": count, "events": events}))
++    records = list(replay(path))
++    assert [r["candidate"] for r in records] == events[1:]
++    assert all(r["lookup"] == "complete" for r in records)
++    assert all(r["probe_result"] is None for r in records)
++    assert "unknown probe" in records[0]["probe_error"]
++    assert "does not overlap" in records[1]["probe_error"]
++    assert records[2]["probe_error"] is None
+diff --git a/tools/voltage_replay.py b/tools/voltage_replay.py
+index 0ba9c0c..a41f86a 100644
+--- a/tools/voltage_replay.py
++++ b/tools/voltage_replay.py
+@@ -1,66 +1,7 @@
+-"""Replay sample-indexed CF32 chunks and candidate records from a JSON manifest."""
+-
+-import argparse
+-from dataclasses import asdict
+-import json
+-from pathlib import Path
+-
+-import numpy as np
+-
+-from seti_rf.signal import rfi
+-from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
+-
+-GPS_CENTER = 1_575_420_000
+-
+-
+-def probe_gps(cutout):
+-    stream = cutout.request.stream
+-    center_offset = GPS_CENTER - stream.center_hz
+-    if abs(center_offset) + 1_023_000 > stream.sample_rate_hz / 2:
+-        raise ValueError("GPS L1 C/A main lobe does not fit the voltage bandwidth")
+-    samples = cutout.samples if stream.sideband == 1 else cutout.samples.conj()
+-    if center_offset:
+-        seconds = np.arange(samples.size) / stream.sample_rate_hz
+-        samples = samples * np.exp(-2j * np.pi * center_offset * seconds)
+-    return [asdict(hit) for hit in rfi.gps.acquire(samples, stream.sample_rate_hz)]
+-
+-
+-def replay(path):
+-    manifest = json.loads(path.read_text())
+-    stream = VoltageStream(**manifest["stream"])
+-    history = VoltageHistory(stream, manifest["capacity_samples"])
+-    probes = {"gps_l1_ca": probe_gps, None: None}
+-    for event in manifest["events"]:
+-        if event["type"] == "chunk":
+-            source = path.parent / event["path"]
+-            count = event["sample_count"]
+-            offset = event.get("file_sample", 0)
+-            if count <= 0 or offset < 0:
+-                raise ValueError("invalid chunk size or file offset")
+-            samples = np.fromfile(source, dtype="<c8", count=count, offset=offset * 8)
+-            if len(samples) != count:
+-                raise ValueError(f"incomplete chunk in {source}")
+-            history.append(event["first_sample"], samples)
+-        elif event["type"] == "candidate":
+-            candidate_stream = VoltageStream(**{**manifest["stream"], **event.get("stream", {})})
+-            request = VoltageRequest(
+-                event["id"], candidate_stream, event["first_sample"], event["stop_sample"],
+-                event["low_hz"], event["high_hz"],
+-            )
+-            evidence = history.annotate(request, probes[event.get("probe")])
+-            yield {"candidate": event, "lookup": evidence.status.value,
+-                   "probe_result": evidence.probe_result, "probe_error": evidence.probe_error}
+-        else:
+-            raise ValueError(f"unknown event type: {event['type']!r}")
+-
+-
+-def main():
+-    parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("manifest", type=Path)
+-    args = parser.parse_args()
+-    for evidence in replay(args.manifest):
+-        print(json.dumps(evidence, allow_nan=False))
++"""Replay candidate-linked voltage evidence from a checkout."""
++from seti_rf.replay import main, probe_gps, replay
+ 
++__all__ = ["main", "probe_gps", "replay"]
+ 
+ if __name__ == "__main__":
+     main()

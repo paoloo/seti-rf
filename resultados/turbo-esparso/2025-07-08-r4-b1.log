@@ -1,0 +1,19 @@
+
+turbo_seti version 2.3.2
+blimpy version 2.1.4
+h5py version 3.16.0
+hdf5plugin version 7.1.0
+HDF5 library version 2.0.0
+
+
+HDF5 header info: {'fch1': 6663.750000953674, 'foff': 1.9073486328125e-06, 'nbits': 32, 'nchans': 65536, 'nifs': 1, 'source_name': 'JPLH_ATLAS', 'src_dej': <Angle -18.53138459 deg>, 'src_raj': <Angle 17.87275333 hourangle>, 'telescope_id': 9, 'tsamp': 16.777216, 'tstart': 60864.20675925926}
+
+Starting ET search with parameters: datafile=sparse-inputs/2025-07-08-r4-b1.h5, max_drift=0.13, min_drift=0.0, snr=8.0, out_dir=results/turbo-esparso, coarse_chans=None, flagging=False, n_coarse_chan=1, kernels=None, gpu_id=0, gpu_backend=False, blank_dc=False, precision=1, append_output=False, log_level_int=20, obs_info={'pulsar': 0, 'pulsar_found': 0, 'pulsar_dm': 0.0, 'pulsar_snr': 0.0, 'pulsar_stats': array([0., 0., 0., 0., 0., 0.]), 'RFI_level': 0.0, 'Mean_SEFD': 0.0, 'psrflux_Sens': 0.0, 'SEFDs_val': [0.0], 'SEFDs_freq': [0.0], 'SEFDs_freq_up': [0.0]}
+
+Computed drift rate resolution: 0.010335167065601458
+
+Top hit found! SNR 12.478028, Drift Rate -0.113687, index 28033
+Top hit found! SNR 26.299759, Drift Rate 0.015158, index 43939
+
+===== Search time: 0.00 minutes
+===== END OF LOG

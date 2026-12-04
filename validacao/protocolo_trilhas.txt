@@ -1,0 +1,13 @@
+Follow-up design frozen before scoring. Three second scans on July 3, 8 and 9,
+starting channel 8388608, 12 rows x 65536 channels per beam. Seed 901731 + date
+index in chronological order. Each scan contains eight trials per level and
+class with the six prior nominal S/N levels and four prior beam models. Drift
+uniform on [-1,1] channel/row, random fractional starting phase. Deposit power
+linearly in the two nearest channels each integration (constant total normalized
+power apart from local noise scaling). Spatial offset in {-1,0,1}. Copy 10% for
+leakage, 100% for shared, 100% in two random reference rows for intermittent.
+No labels used in search. Compare turboSETI and the original 3 dB rule with the
+new matched search at score 8 and normalized reference contrast 0.30. Absolute
+endpoint tolerance 2 bins at both ends, one-to-one. Also run both on blank
+backgrounds. Count all search hits, reviewed hits, protected trials detected
+and retained, labeled RFI flagged, and unlabeled hits. Report any regression.

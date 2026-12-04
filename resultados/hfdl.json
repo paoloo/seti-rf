@@ -1,0 +1,18 @@
+{
+  "sha256": "a21dbba9d0c9c29f0730ee8b38edf5b058e3fac56416e17974aa5fa7fdbce417",
+  "sample_rate_hz": 8000,
+  "original": {
+    "seconds": 0.09225521795451641,
+    "frames": [
+      {
+        "mode": 2,
+        "label": "1200 bps 1.8 sec",
+        "crc_ok": false
+      }
+    ]
+  },
+  "shuffled": {
+    "seconds": 0.04812247212976217,
+    "frames": []
+  }
+}

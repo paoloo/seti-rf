@@ -1,0 +1,80 @@
+[
+  {
+    "kind": "FRB-SIGPROC",
+    "repetition": 0,
+    "seconds": 1.007326046936214,
+    "duration_s": 1.0,
+    "pixels": 21000000,
+    "bytes_out": 295508,
+    "summary": {
+      "type": "summary",
+      "candidates": 1265,
+      "coincident": null
+    }
+  },
+  {
+    "kind": "FRB-SIGPROC",
+    "repetition": 1,
+    "seconds": 0.9935627453960478,
+    "duration_s": 1.0,
+    "pixels": 21000000,
+    "bytes_out": 295508,
+    "summary": {
+      "type": "summary",
+      "candidates": 1265,
+      "coincident": null
+    }
+  },
+  {
+    "kind": "FRB-SIGPROC",
+    "repetition": 2,
+    "seconds": 0.9822318707592785,
+    "duration_s": 1.0,
+    "pixels": 21000000,
+    "bytes_out": 295508,
+    "summary": {
+      "type": "summary",
+      "candidates": 1265,
+      "coincident": null
+    }
+  },
+  {
+    "kind": "ATA-HDF5-pair",
+    "repetition": 0,
+    "seconds": 0.21236308477818966,
+    "duration_s": 201.326592,
+    "pixels": 1572864,
+    "bytes_out": 883983,
+    "summary": {
+      "type": "summary",
+      "candidates": 3946,
+      "coincident": 683
+    }
+  },
+  {
+    "kind": "ATA-HDF5-pair",
+    "repetition": 1,
+    "seconds": 0.209014642983675,
+    "duration_s": 201.326592,
+    "pixels": 1572864,
+    "bytes_out": 883983,
+    "summary": {
+      "type": "summary",
+      "candidates": 3946,
+      "coincident": 683
+    }
+  },
+  {
+    "kind": "ATA-HDF5-pair",
+    "repetition": 2,
+    "seconds": 0.21208754973486066,
+    "duration_s": 201.326592,
+    "pixels": 1572864,
+    "bytes_out": 883983,
+    "summary": {
+      "type": "summary",
+      "candidates": 3946,
+      "coincident": 683
+    }
+  }
+]

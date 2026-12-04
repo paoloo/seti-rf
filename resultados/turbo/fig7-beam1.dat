@@ -1,0 +1,10 @@
+# -------------------------- o --------------------------
+# File ID: fig7-beam1.h5 
+# -------------------------- o --------------------------
+# Source:JPLH_ATLAS
+# MJD: 60865.254340277781	RA: 17h49m58.1064s	DEC: -18d17m54.36222754s
+# DELTAT:  16.777216	DELTAF(Hz):   1.907349	max_drift_rate:   2.000000	obs_length: 318.767104
+# --------------------------
+# Top_Hit_# 	Drift_Rate 	SNR 	Uncorrected_Frequency 	Corrected_Frequency 	Index 	freq_start 	freq_end 	SEFD 	SEFD_freq 	Coarse_Channel_Number 	Full_number_of_hits 	
+# --------------------------
+000001	 -1.327569	 10.409861	   1626.668704	   1626.668704	6529	   1626.666621	   1626.670785	0.0	      0.000000	0	22338	

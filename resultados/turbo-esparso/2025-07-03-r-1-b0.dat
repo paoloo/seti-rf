@@ -1,0 +1,9 @@
+# -------------------------- o --------------------------
+# File ID: 2025-07-03-r-1-b0.h5 
+# -------------------------- o --------------------------
+# Source:JPLH_ATLAS
+# MJD: 60859.289259259262	RA: 18h03m09.2304s	DEC: -18d40m09.3s
+# DELTAT:  16.777216	DELTAF(Hz):   1.907349	max_drift_rate:   0.130000	obs_length: 201.326592
+# --------------------------
+# Top_Hit_# 	Drift_Rate 	SNR 	Uncorrected_Frequency 	Corrected_Frequency 	Index 	freq_start 	freq_end 	SEFD 	SEFD_freq 	Coarse_Channel_Number 	Full_number_of_hits 	
+# --------------------------

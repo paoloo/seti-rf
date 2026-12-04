@@ -1,0 +1,13 @@
+day,method,variant,hits,queue,protected_detected,protected_kept,protected_planted,rfi_detected,rfi_flagged,unlabeled,unlabeled_flagged
+2025-07-03,turbo,injected,61,27,29,27,96,29,29,3,3
+2025-07-03,turbo,original,4,0,0,0,0,0,0,4,4
+2025-07-03,tracks,injected,115,61,52,52,96,58,49,5,5
+2025-07-03,tracks,original,6,0,0,0,0,0,0,6,6
+2025-07-08,turbo,injected,51,28,25,25,96,26,23,0,0
+2025-07-08,turbo,original,0,0,0,0,0,0,0,0,0
+2025-07-08,tracks,injected,125,74,63,63,96,62,51,0,0
+2025-07-08,tracks,original,0,0,0,0,0,0,0,0,0
+2025-07-09,turbo,injected,61,27,28,27,96,29,29,4,4
+2025-07-09,turbo,original,4,0,0,0,0,0,0,4,4
+2025-07-09,tracks,injected,115,58,53,53,96,53,48,9,9
+2025-07-09,tracks,original,11,0,0,0,0,0,0,11,11

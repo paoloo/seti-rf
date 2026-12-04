@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Cite this version when using the SETI-RF study bundle."
+title: "Candidate retention in two-beam radio interference triage at the Allen Telescope Array: study bundle"
+type: dataset
+version: 1.0.0
+authors:
+  - given-names: Paolo
+    family-names: Oliveira
+    affiliation: SETI Institute
+  - given-names: Vishal
+    family-names: Gajjar
+    affiliation: SETI Institute
+repository-code: "https://github.com/paoloo/seti-rf"

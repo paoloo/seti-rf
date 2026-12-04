@@ -1,0 +1,78 @@
+
+turbo_seti version 2.3.2
+blimpy version 2.1.4
+h5py version 3.16.0
+hdf5plugin version 7.1.0
+HDF5 library version 2.0.0
+
+
+HDF5 header info: {'fch1': 1303.7500009536743, 'foff': 1.9073486328125e-06, 'nbits': 32, 'nchans': 65536, 'nifs': 1, 'source_name': 'JPLH_ATLAS', 'src_dej': <Angle -18.66916 deg>, 'src_raj': <Angle 18.05234267 hourangle>, 'telescope_id': 9, 'tsamp': 16.777216, 'tstart': 60859.294953703706}
+
+Starting ET search with parameters: datafile=study-run/followup/injected/2025-07-03-b0.h5, max_drift=0.13, min_drift=0.0, snr=8.0, out_dir=study-run/followup/output/dat-injected, coarse_chans=, flagging=False, n_coarse_chan=1, kernels=None, gpu_id=0, gpu_backend=False, blank_dc=False, precision=1, append_output=False, log_level_int=20, obs_info={'pulsar': 0, 'pulsar_found': 0, 'pulsar_dm': 0.0, 'pulsar_snr': 0.0, 'pulsar_stats': array([0., 0., 0., 0., 0., 0.]), 'RFI_level': 0.0, 'Mean_SEFD': 0.0, 'psrflux_Sens': 0.0, 'SEFDs_val': [0.0], 'SEFDs_freq': [0.0], 'SEFDs_freq_up': [0.0]}
+
+Computed drift rate resolution: 0.010335167065601458
+
+Top hit found! SNR 17.975531, Drift Rate -0.090949, index 7128
+Top hit found! SNR 19.722086, Drift Rate 0.075791, index 7212
+Top hit found! SNR 21.640713, Drift Rate -0.060633, index 7732
+Top hit found! SNR 19.969664, Drift Rate -0.060633, index 14734
+Top hit found! SNR 20.879694, Drift Rate -0.098529, index 15054
+Top hit found! SNR 20.017256, Drift Rate -0.007579, index 15962
+Top hit found! SNR 8.536427, Drift Rate 0.007579, index 17038
+Top hit found! SNR 12.551096, Drift Rate -0.083370, index 18039
+Top hit found! SNR 19.405285, Drift Rate -0.053054, index 20380
+Top hit found! SNR 15.876503, Drift Rate -0.007579, index 20628
+Top hit found! SNR 21.489134, Drift Rate 0.030316, index 26518
+Top hit found! SNR 8.520180, Drift Rate -0.053054, index 26986
+Top hit found! SNR 8.631487, Drift Rate 0.007579, index 28271
+Top hit found! SNR 8.544967, Drift Rate 0.037896, index 29146
+Top hit found! SNR 12.822294, Drift Rate -0.098529, index 31809
+Top hit found! SNR 12.864653, Drift Rate 0.030316, index 32700
+Top hit found! SNR 13.191775, Drift Rate -0.022737, index 32909
+Top hit found! SNR 12.796335, Drift Rate -0.030316, index 33382
+Top hit found! SNR 13.023694, Drift Rate -0.098529, index 34080
+Top hit found! SNR 9.129875, Drift Rate 0.083370, index 34902
+Top hit found! SNR 22.990004, Drift Rate 0.060633, index 35530
+Top hit found! SNR 21.305292, Drift Rate -0.106108, index 38944
+Top hit found! SNR 27.101385, Drift Rate 0.106108, index 39244
+Top hit found! SNR 25.482382, Drift Rate -0.045475, index 39626
+Top hit found! SNR 10.395041, Drift Rate -0.090949, index 40810
+Top hit found! SNR 23.884867, Drift Rate 0.075791, index 41835
+Top hit found! SNR 10.102018, Drift Rate -0.015158, index 43658
+Top hit found! SNR 25.257751, Drift Rate -0.053054, index 44701
+Top hit found! SNR 28.228817, Drift Rate 0.053054, index 45122
+Top hit found! SNR 12.398729, Drift Rate 0.060633, index 46226
+Top hit found! SNR 11.438662, Drift Rate -0.015158, index 46755
+Top hit found! SNR 27.716745, Drift Rate 0.015158, index 46881
+Top hit found! SNR 37.511551, Drift Rate 0.083370, index 47255
+Top hit found! SNR 38.166065, Drift Rate 0.106108, index 47648
+Top hit found! SNR 15.247105, Drift Rate -0.106108, index 48525
+Top hit found! SNR 35.628906, Drift Rate -0.068212, index 48957
+Top hit found! SNR 11.862122, Drift Rate -0.075791, index 49538
+Top hit found! SNR 8.601776, Drift Rate -0.060633, index 49870
+Top hit found! SNR 29.146936, Drift Rate 0.098529, index 52873
+Top hit found! SNR 29.818689, Drift Rate -0.045475, index 54852
+Top hit found! SNR 28.724331, Drift Rate 0.098529, index 55239
+Top hit found! SNR 30.844948, Drift Rate 0.106108, index 56150
+Top hit found! SNR 31.070192, Drift Rate -0.022737, index 56470
+Top hit found! SNR 29.788492, Drift Rate 0.083370, index 56630
+Top hit found! SNR 13.645365, Drift Rate 0.098529, index 57157
+Top hit found! SNR 12.410083, Drift Rate 0.007579, index 59083
+Top hit found! SNR 26.175663, Drift Rate 0.113687, index 59197
+Top hit found! SNR 30.884390, Drift Rate -0.030316, index 60733
+Top hit found! SNR 31.275553, Drift Rate -0.045475, index 61097
+Top hit found! SNR 25.579924, Drift Rate -0.007579, index 62162
+Top hit found! SNR 32.060570, Drift Rate 0.030316, index 62262
+Top hit found! SNR 17.847353, Drift Rate 0.015158, index 62596
+Top hit found! SNR 18.750299, Drift Rate -0.083370, index 62865
+Top hit found! SNR 8.526416, Drift Rate -0.106108, index 63080
+Top hit found! SNR 8.358023, Drift Rate 0.068212, index 63539
+Top hit found! SNR 19.916611, Drift Rate -0.053054, index 63936
+Top hit found! SNR 41.904228, Drift Rate 0.083370, index 64374
+Top hit found! SNR 27.145720, Drift Rate -0.007579, index 65177
+Top hit found! SNR 10.056655, Drift Rate 0.053054, index 65242
+Top hit found! SNR 10.889004, Drift Rate 0.053054, index 65305
+Top hit found! SNR 9.391116, Drift Rate 0.090949, index 65369
+
+===== Search time: 0.01 minutes
+===== END OF LOG

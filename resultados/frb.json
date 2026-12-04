@@ -1,0 +1,50 @@
+{
+  "file": "fil_59872_37843_186776977_FRB20220912a_0001_lob_1sec_crop.fil",
+  "dm_pc_cm3": 219.81,
+  "peak_selected_from_cutout": true,
+  "pulse_first_row_at_highest_frequency": 677,
+  "pulse_width_rows": 78,
+  "pulse_window_pixels": 104832,
+  "total_pixels": 21000000,
+  "tstart_mjd": 59872.44232414352,
+  "sample_seconds": 6.4e-05,
+  "baseline_subtracted_normalized_excess": 1204.6335804391638,
+  "reports": [
+    {
+      "threshold_db": 2.0,
+      "flags": 37926,
+      "burst_pixels_flagged": 194,
+      "excess_retained_fraction": 0.9158735113271249
+    },
+    {
+      "threshold_db": 3.0,
+      "flags": 1265,
+      "burst_pixels_flagged": 2,
+      "excess_retained_fraction": 0.998300214205491
+    },
+    {
+      "threshold_db": 4.0,
+      "flags": 0,
+      "burst_pixels_flagged": 0,
+      "excess_retained_fraction": 1.0
+    },
+    {
+      "threshold_db": 6.0,
+      "flags": 0,
+      "burst_pixels_flagged": 0,
+      "excess_retained_fraction": 1.0
+    },
+    {
+      "threshold_db": 9.0,
+      "flags": 0,
+      "burst_pixels_flagged": 0,
+      "excess_retained_fraction": 1.0
+    },
+    {
+      "threshold_db": 12.0,
+      "flags": 0,
+      "burst_pixels_flagged": 0,
+      "excess_retained_fraction": 1.0
+    }
+  ]
+}

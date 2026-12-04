@@ -1,0 +1,491 @@
+From dfe8762f17413313dfe6774b8033bac0d8f39552 Mon Sep 17 00:00:00 2001
+From: Paolo Oliveira <paolocmo@gmail.com>
+Date: Fri, 4 Dec 2026 10:56:17 -0300
+Subject: [PATCH 1/2] Install candidate voltage replay and retain RF probe
+ errors
+
+---
+ README.md               |  9 +++--
+ pyproject.toml          |  1 +
+ src/seti_rf/replay.py   | 73 +++++++++++++++++++++++++++++++++++++++++
+ tests/test_replay.py    | 27 +++++++++++++++
+ tools/voltage_replay.py | 65 ++----------------------------------
+ 5 files changed, 111 insertions(+), 64 deletions(-)
+ create mode 100644 src/seti_rf/replay.py
+ create mode 100644 tests/test_replay.py
+
+diff --git a/README.md b/README.md
+index 82f210b..821d4ef 100644
+--- a/README.md
++++ b/README.md
+@@ -82,10 +82,10 @@ an RF range, which is checked against the signed tuning. A successful
+ lookup returns the full-band voltages over the requested time interval
+ and the signed baseband endpoints for the requested RF range.
+ 
+-Run an offline replay with an installed copy of the package:
++Run an offline replay from any directory after installing the package:
+ 
+ ```sh
+-python tools/voltage_replay.py path/to/manifest.json > evidence.jsonl
++seti-rf-replay path/to/manifest.json > evidence.jsonl
+ ```
+ 
+ The manifest contains a `stream` object matching `VoltageStream`, an
+@@ -99,3 +99,8 @@ and select the `gps_l1_ca` probe with `probe`.
+ 
+ The output contributes one JSON record per candidate, including the
+ original candidate record, lookup status, and any probe result or error.
++
++The GPS probe checks whether the requested RF interval overlaps the GPS L1
++C/A main lobe. A match identifies a GPS code somewhere in the sampled
++voltage cutout. A second signal can occupy the same interval. Each
++candidate keeps its identifier when a probe is unknown or fails.
+diff --git a/pyproject.toml b/pyproject.toml
+index def6e4b..0840202 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -16,6 +16,7 @@ dependencies = ["numpy>=1.24", "scipy>=1.11", "h5py>=3.9"]
+ dev = ["pytest>=8.0"]
+ 
+ [project.scripts]
++seti-rf-replay = "seti_rf.replay:main"
+ sigint-cli = "sigint.sigint_cli:main"
+ sigint-gui = "sigint.gui.app:main"
+ sigint-rfi = "sigint_rfi.cli:main"
+diff --git a/src/seti_rf/replay.py b/src/seti_rf/replay.py
+new file mode 100644
+index 0000000..f5667f8
+--- /dev/null
++++ b/src/seti_rf/replay.py
+@@ -0,0 +1,73 @@
++"""Replay sample-indexed CF32 chunks and candidate records from a JSON manifest."""
++
++import argparse
++from dataclasses import asdict
++import json
++from pathlib import Path
++
++import numpy as np
++
++from seti_rf.signal import rfi
++from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
++
++GPS_CENTER = 1_575_420_000
++
++
++def probe_gps(cutout):
++    stream = cutout.request.stream
++    center_offset = GPS_CENTER - stream.center_hz
++    if abs(center_offset) + 1_023_000 > stream.sample_rate_hz / 2:
++        raise ValueError("GPS L1 C/A main lobe does not fit the voltage bandwidth")
++    if (cutout.request.high_hz < GPS_CENTER - rfi.gps.CHIP_RATE_HZ
++            or cutout.request.low_hz > GPS_CENTER + rfi.gps.CHIP_RATE_HZ):
++        raise ValueError("candidate RF interval does not overlap the GPS L1 C/A main lobe")
++    samples = cutout.samples if stream.sideband == 1 else cutout.samples.conj()
++    if center_offset:
++        seconds = np.arange(samples.size) / stream.sample_rate_hz
++        samples = samples * np.exp(-2j * np.pi * center_offset * seconds)
++    return [asdict(hit) for hit in rfi.gps.acquire(samples, stream.sample_rate_hz)]
++
++
++def replay(path):
++    manifest = json.loads(path.read_text())
++    stream = VoltageStream(**manifest["stream"])
++    history = VoltageHistory(stream, manifest["capacity_samples"])
++    probes = {"gps_l1_ca": probe_gps}
++    for event in manifest["events"]:
++        if event["type"] == "chunk":
++            source = path.parent / event["path"]
++            count = event["sample_count"]
++            offset = event.get("file_sample", 0)
++            if count <= 0 or offset < 0:
++                raise ValueError("invalid chunk size or file offset")
++            samples = np.fromfile(source, dtype="<c8", count=count, offset=offset * 8)
++            if len(samples) != count:
++                raise ValueError(f"incomplete chunk in {source}")
++            history.append(event["first_sample"], samples)
++        elif event["type"] == "candidate":
++            candidate_stream = VoltageStream(**{**manifest["stream"], **event.get("stream", {})})
++            request = VoltageRequest(
++                event["id"], candidate_stream, event["first_sample"], event["stop_sample"],
++                event["low_hz"], event["high_hz"],
++            )
++            name = event.get("probe")
++            evidence = history.annotate(request, probes.get(name))
++            error = evidence.probe_error
++            if name is not None and name not in probes:
++                error = f"unknown probe: {name!r}"
++            yield {"candidate": event, "lookup": evidence.status.value,
++                   "probe_result": evidence.probe_result, "probe_error": error}
++        else:
++            raise ValueError(f"unknown event type: {event['type']!r}")
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("manifest", type=Path)
++    args = parser.parse_args()
++    for evidence in replay(args.manifest):
++        print(json.dumps(evidence, allow_nan=False))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_replay.py b/tests/test_replay.py
+new file mode 100644
+index 0000000..8ca5fdd
+--- /dev/null
++++ b/tests/test_replay.py
+@@ -0,0 +1,27 @@
++import json
++
++import numpy as np
++
++from seti_rf.replay import GPS_CENTER, replay
++
++
++def test_probe_errors_preserve_candidates_and_processing_order(tmp_path):
++    count = 4000
++    np.ones(count, dtype="<c8").tofile(tmp_path / "chunk.cf32")
++    candidate = {"type": "candidate", "first_sample": 0, "stop_sample": count,
++                 "low_hz": GPS_CENTER + 1_500_000, "high_hz": GPS_CENTER + 1_500_100}
++    events = [{"type": "chunk", "first_sample": 0, "sample_count": count, "path": "chunk.cf32"},
++              {**candidate, "id": "unknown", "probe": "future_probe"},
++              {**candidate, "id": "unrelated", "probe": "gps_l1_ca"},
++              {**candidate, "id": "later"}]
++    stream = {"observation": "obs", "beam": "0", "tuning": "L1", "polarization": "X",
++              "sample_rate_hz": 4_000_000, "center_hz": GPS_CENTER}
++    path = tmp_path / "manifest.json"
++    path.write_text(json.dumps({"stream": stream, "capacity_samples": count, "events": events}))
++    records = list(replay(path))
++    assert [r["candidate"] for r in records] == events[1:]
++    assert all(r["lookup"] == "complete" for r in records)
++    assert all(r["probe_result"] is None for r in records)
++    assert "unknown probe" in records[0]["probe_error"]
++    assert "does not overlap" in records[1]["probe_error"]
++    assert records[2]["probe_error"] is None
+diff --git a/tools/voltage_replay.py b/tools/voltage_replay.py
+index 0ba9c0c..a41f86a 100644
+--- a/tools/voltage_replay.py
++++ b/tools/voltage_replay.py
+@@ -1,66 +1,7 @@
+-"""Replay sample-indexed CF32 chunks and candidate records from a JSON manifest."""
+-
+-import argparse
+-from dataclasses import asdict
+-import json
+-from pathlib import Path
+-
+-import numpy as np
+-
+-from seti_rf.signal import rfi
+-from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
+-
+-GPS_CENTER = 1_575_420_000
+-
+-
+-def probe_gps(cutout):
+-    stream = cutout.request.stream
+-    center_offset = GPS_CENTER - stream.center_hz
+-    if abs(center_offset) + 1_023_000 > stream.sample_rate_hz / 2:
+-        raise ValueError("GPS L1 C/A main lobe does not fit the voltage bandwidth")
+-    samples = cutout.samples if stream.sideband == 1 else cutout.samples.conj()
+-    if center_offset:
+-        seconds = np.arange(samples.size) / stream.sample_rate_hz
+-        samples = samples * np.exp(-2j * np.pi * center_offset * seconds)
+-    return [asdict(hit) for hit in rfi.gps.acquire(samples, stream.sample_rate_hz)]
+-
+-
+-def replay(path):
+-    manifest = json.loads(path.read_text())
+-    stream = VoltageStream(**manifest["stream"])
+-    history = VoltageHistory(stream, manifest["capacity_samples"])
+-    probes = {"gps_l1_ca": probe_gps, None: None}
+-    for event in manifest["events"]:
+-        if event["type"] == "chunk":
+-            source = path.parent / event["path"]
+-            count = event["sample_count"]
+-            offset = event.get("file_sample", 0)
+-            if count <= 0 or offset < 0:
+-                raise ValueError("invalid chunk size or file offset")
+-            samples = np.fromfile(source, dtype="<c8", count=count, offset=offset * 8)
+-            if len(samples) != count:
+-                raise ValueError(f"incomplete chunk in {source}")
+-            history.append(event["first_sample"], samples)
+-        elif event["type"] == "candidate":
+-            candidate_stream = VoltageStream(**{**manifest["stream"], **event.get("stream", {})})
+-            request = VoltageRequest(
+-                event["id"], candidate_stream, event["first_sample"], event["stop_sample"],
+-                event["low_hz"], event["high_hz"],
+-            )
+-            evidence = history.annotate(request, probes[event.get("probe")])
+-            yield {"candidate": event, "lookup": evidence.status.value,
+-                   "probe_result": evidence.probe_result, "probe_error": evidence.probe_error}
+-        else:
+-            raise ValueError(f"unknown event type: {event['type']!r}")
+-
+-
+-def main():
+-    parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("manifest", type=Path)
+-    args = parser.parse_args()
+-    for evidence in replay(args.manifest):
+-        print(json.dumps(evidence, allow_nan=False))
++"""Replay candidate-linked voltage evidence from a checkout."""
++from seti_rf.replay import main, probe_gps, replay
+ 
++__all__ = ["main", "probe_gps", "replay"]
+ 
+ if __name__ == "__main__":
+     main()
+-- 
+2.56.1
+
+
+From 58ce4646078047dbf5a952e23da682b0f106846e Mon Sep 17 00:00:00 2001
+From: Paolo Oliveira <paolocmo@gmail.com>
+Date: Fri, 4 Dec 2026 11:20:20 -0300
+Subject: [PATCH 2/2] Search paired power cutouts for drifting lines and score
+ reference contrast
+
+---
+ README.md             |  35 ++++++++++++++
+ src/seti_rf/tracks.py | 110 ++++++++++++++++++++++++++++++++++++++++++
+ src/seti_rf/triage.py |   2 +
+ tests/test_tracks.py  |  46 ++++++++++++++++++
+ 4 files changed, 193 insertions(+)
+ create mode 100644 src/seti_rf/tracks.py
+ create mode 100644 tests/test_tracks.py
+
+diff --git a/README.md b/README.md
+index 821d4ef..b85f353 100644
+--- a/README.md
++++ b/README.md
+@@ -104,3 +104,38 @@ The GPS probe checks whether the requested RF interval overlaps the GPS L1
+ C/A main lobe. A match identifies a GPS code somewhere in the sampled
+ voltage cutout. A second signal can occupy the same interval. Each
+ candidate keeps its identifier when a probe is unknown or fails.
++
++### Search drifting lines in a paired power cutout
++
++`seti_rf.triage.search_tracks` searches a bounded window of simultaneous
++target and reference power. This example checks the grids of paired ATA HDF5
++files, reads one polarization and honors the recorded masks.
++
++```python
++import h5py
++import numpy as np
++from seti_rf.triage import PairedFilterbanks, search_tracks
++
++with h5py.File("target.h5") as target, h5py.File("reference.h5") as reference:
++    grid = PairedFilterbanks(target, reference).grid
++    beams = []
++    for f in (target, reference):
++        power = f["data"][:12, 0, :65536].astype(float)
++        if "mask" in f:
++            power[f["mask"][:12, 0, :65536] != 0] = np.nan
++        beams.append(power)
++    for hit in search_tracks(*beams):
++        drift_hz_s = (hit.displacement * grid.channel_step_mhz * 1e6 /
++                      ((beams[0].shape[0] - 1) * grid.integration_seconds))
++        print(hit.first, drift_hz_s, hit.score, hit.flagged)
++```
++
++The score measures summed target excess in local noise units. Every candidate
++is returned, including those flagged for lower review priority. The two ratio
++fields give the strongest qualifying integrated and two-row reference evidence
++within a fixed offset of one bin. A missing qualifying measurement is recorded
++as negative infinity. The default flag threshold is 0.30 in beam-normalized
++power. These ratios are sensitive to relative beam response and noise.
++The detector requires complete target tracks, tries one slope per integer end
++displacement, and merges competing peaks within twice the maximum displacement
++plus one channel at their starting frequencies. Closely spaced tracks may merge.
+diff --git a/src/seti_rf/tracks.py b/src/seti_rf/tracks.py
+new file mode 100644
+index 0000000..4797d8b
+--- /dev/null
++++ b/src/seti_rf/tracks.py
+@@ -0,0 +1,110 @@
++"""Blind narrowband drift search on aligned, bounded time-frequency cutouts."""
++from dataclasses import dataclass
++import warnings
++
++import numpy as np
++from scipy.ndimage import maximum_filter1d
++
++
++@dataclass(frozen=True)
++class DriftCandidate:
++    """Channel coordinates refer to the first and last integrations."""
++
++    first: int
++    displacement: int
++    score: float
++    integrated_ratio: float
++    two_row_ratio: float
++    flagged: bool
++
++
++def _standardize(power):
++    """Standardize each row locally, merging a short trailing block."""
++    output = np.full(power.shape, np.nan)
++    width = power.shape[1]
++    # All-masked blocks are expected in filterbanks.
++    with warnings.catch_warnings():
++        warnings.filterwarnings("ignore", "All-NaN slice encountered", RuntimeWarning)
++        for start in range(0, width, 1024):
++            if start and width - start < 32:
++                break
++            stop = min(start + 1024, width)
++            if width - stop < 32:
++                stop = width
++            block = power[:, start:stop]
++            centered = block - np.nanmedian(block, axis=1, keepdims=True)
++            scale = 1.4826 * np.nanmedian(abs(centered), axis=1, keepdims=True)
++            output[:, start:stop] = centered / np.where(scale > 0, scale, np.nan)
++    return output
++
++
++def _path_sum(beam, offsets):
++    """Sum complete tracks, leaving tracks that cross a band edge undefined."""
++    width = beam.shape[1]
++    left, right = -min(0, min(offsets)), width - max(0, max(offsets))
++    result = np.full(width, np.nan)
++    if left < right:
++        result[left:right] = 0
++        for row, offset in zip(beam, offsets):
++            result[left:right] += row[left + offset:right + offset]
++    return result
++
++
++def search_tracks(target, reference, *, max_displacement=None, threshold=8., contrast=.30):
++    """Return ranked tracks in two simultaneous power arrays [time, channel].
++
++    Supply aligned grids and mark unavailable samples with NaN. Search one
++    integer endpoint per trial, including zero. By default the largest drift
++    is one channel per integration. Scores use local median/MAD normalization.
++    Flags require reference power comparable to target power in local noise
++    units. An unavailable reference measurement leaves the candidate for review.
++    """
++    on, off = (np.asarray(x, dtype=float) for x in (target, reference))
++    if on.ndim != 2 or on.shape != off.shape or on.shape[0] < 2 or on.shape[1] < 32:
++        raise ValueError("expected two aligned arrays with >=2 rows and >=32 channels")
++    rows, width = on.shape
++    distance = rows - 1 if max_displacement is None else max_displacement
++    if not isinstance(distance, (int, np.integer)) or not 0 <= distance < width:
++        raise ValueError("max_displacement must be an integer within the band")
++    if not np.isfinite(threshold) or threshold <= 0 or not np.isfinite(contrast) or contrast <= 0:
++        raise ValueError("threshold and contrast must be finite and positive")
++    on, off = (_standardize(np.where(np.isfinite(x), x, np.nan)) for x in (on, off))
++    best = np.full(width, -np.inf)
++    drifts = np.zeros(width, dtype=int)
++    phase = np.arange(rows) / (rows - 1)
++    # On an exact score tie prefer smaller absolute drift.
++    for drift in sorted(range(-distance, distance + 1), key=abs):
++        offsets = np.rint(phase * drift).astype(int)
++        scores = _standardize(_path_sum(on, offsets)[None, :])[0]
++        better = scores > best
++        best[better], drifts[better] = scores[better], drift
++
++    # One candidate per local peak. Equal-height plateaus use the first bin.
++    radius = 2 * distance + 1
++    peaks = np.flatnonzero((best >= threshold) & (best == maximum_filter1d(best, 2 * radius + 1)))
++    candidates = []
++    occupied = np.zeros(width, dtype=bool)
++    for first in peaks[np.argsort(-best[peaks], kind="stable")]:
++        if occupied[first]:
++            continue
++        occupied[max(0, first - radius):first + radius + 1] = True
++        drift = drifts[first]
++        path = first + np.rint(phase * drift).astype(int)
++        target_power = on[np.arange(rows), path]
++        average = target_power.mean()
++        integrated, intermittent = -np.inf, -np.inf
++        for delta in (-1, 0, 1):
++            channels = path + delta
++            if average <= 0 or channels.min() < 0 or channels.max() >= width:
++                continue
++            ref = off[np.arange(rows), channels]
++            if np.all(np.isfinite(ref)) and ref.sum() / np.sqrt(rows) >= threshold:
++                integrated = max(integrated, ref.mean() / average)
++            strong = np.isfinite(ref) & (ref >= 3.5) & (target_power > 0)
++            if strong.sum() >= 2:
++                ratios = ref[strong] / np.maximum(target_power[strong], average)
++                intermittent = max(intermittent, np.partition(ratios, -2)[-2])
++        candidates.append(DriftCandidate(int(first), int(drift), float(best[first]),
++                                         float(integrated), float(intermittent),
++                                         bool(max(integrated, intermittent) >= contrast)))
++    return candidates
+diff --git a/src/seti_rf/triage.py b/src/seti_rf/triage.py
+index 8224788..953e74b 100644
+--- a/src/seti_rf/triage.py
++++ b/src/seti_rf/triage.py
+@@ -3,11 +3,13 @@
+ from sigint_rfi.filterbank import Candidate, FilterbankScan, Grid, PairedFilterbanks
+ from sigint_rfi.sigproc import SigprocFilterbank
+ 
++from .tracks import DriftCandidate, search_tracks
+ from .voltage import (
+     LookupStatus, VoltageCutout, VoltageEvidence, VoltageHistory, VoltageRequest, VoltageStream,
+ )
+ 
+ __all__ = [
++    "DriftCandidate", "search_tracks",
+     "Candidate", "FilterbankScan", "Grid", "PairedFilterbanks", "SigprocFilterbank",
+     "LookupStatus", "VoltageCutout", "VoltageEvidence", "VoltageHistory", "VoltageRequest",
+     "VoltageStream",
+diff --git a/tests/test_tracks.py b/tests/test_tracks.py
+new file mode 100644
+index 0000000..1b8aa1b
+--- /dev/null
++++ b/tests/test_tracks.py
+@@ -0,0 +1,46 @@
++import numpy as np
++import pytest
++
++from seti_rf.triage import search_tracks
++
++
++@pytest.mark.parametrize("drift", [-7, 7])
++def test_drift_and_reference_contrast(drift):
++    rng = np.random.default_rng(812)
++    on, off = rng.normal(size=(2, 12, 1051))
++    rows = np.arange(12)
++    path = 1032 + np.rint(rows / 11 * drift).astype(int)
++    on[rows, path] += 45
++    off[rows, path + 1] += 4.5
++    hit, = search_tracks(on, off)
++    assert (hit.first, hit.displacement) == (1032, drift)
++    assert hit.integrated_ratio < .30 and not hit.flagged
++    off[[1, 8], path[[1, 8]] + 1] += 40
++    hit, = search_tracks(on, off)
++    assert hit.two_row_ratio > .30 and hit.flagged
++
++
++def test_masked_reference_and_band_edge():
++    rng = np.random.default_rng(812)
++    on = rng.normal(size=(8, 256))
++    off = np.full_like(on, np.nan)
++    on[np.arange(8), np.arange(8)] += 60
++    hit, = search_tracks(on, off)
++    assert (hit.first, hit.displacement, hit.flagged) == (0, 7, False)
++    # A row with no usable noise estimate invalidates every target track.
++    on[0] = 0
++    assert search_tracks(on, off) == []
++
++
++def test_edges_do_not_wrap():
++    from seti_rf.tracks import _path_sum
++
++    arr = np.ones((3, 10))
++    sums = _path_sum(arr, np.array([0, -1, -2]))
++    np.testing.assert_array_equal(sums[2:], 3)
++    assert np.isnan(sums[:2]).all()
++
++
++def test_rejects_incompatible_cutouts():
++    with pytest.raises(ValueError, match="aligned"):
++        search_tracks(np.ones((3, 128)), np.ones((4, 128)))
+-- 
+2.56.1
+

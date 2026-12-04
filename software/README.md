@@ -1,0 +1,141 @@
+# seti-rf
+
+One install for RF signal analysis and radio telescope RFI triage. This
+experimental bundle combines the `sigint` and `sigint-rfi` projects for
+evaluation at the SETI Institute.
+
+## Install
+
+Use Python 3.10 or newer in a fresh environment. The bundle installs the
+same `sigint` and `sigint_rfi` import paths as the standalone projects,
+so use a dedicated environment for the bundle.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install 'git+ssh://git@github.com/paoloo/seti-rf.git'
+```
+
+Only the bundle repository requires GitHub access. The numerical
+dependencies are installed by pip. A local checkout also supports
+`python -m pip install ".[dev]"`.
+
+## Use
+
+```python
+from seti_rf import signal, triage
+
+with triage.SigprocFilterbank("observation.fil") as source:
+    scan = triage.FilterbankScan(source)
+    for hit in scan.candidates(rows=(0, 128)):
+        print(hit.frequency_hz, hit.on_excess_db)
+```
+
+Use `signal.detect` for carrier and modulation analysis and
+`signal.rfi` for frequency-allocation lookup and waveform probes.
+Use `triage` for single-beam SIGPROC or HDF5 scans and simultaneous
+paired-beam comparisons.
+
+The bundle includes the original Python imports and the `sigint-cli`,
+`sigint-gui`, and `sigint-rfi` commands. The GUI requires Tk.
+
+```sh
+sigint-rfi on.fbh5 off.fbh5 --rows 0 16 > review.jsonl
+```
+
+The triage command emits review flags and opens observations read-only.
+Automatic rejection and the live CyberEther voltage bridge are planned.
+
+## Refresh the bundle
+
+Development happens in the upstream repositories. The bundle takes
+committed copies of their source and selected self-contained tests.
+[The manifest](vendor/upstream.json) records both exact source commits.
+
+From this checkout, use sibling checkouts of both upstream repositories
+or pass their paths with `--sigint` and `--sigint-rfi`:
+
+```sh
+python tools/refresh.py --sigint-ref <commit> --sigint-rfi-ref <commit>
+python -m pip install -e '.[dev]'
+python -m pytest
+```
+
+Review the snapshots and the upstream dependency and package-data
+settings when refreshing. The bundle includes legacy code and demo
+captures from the pinned sources. Confirm the applicable redistribution
+terms before changing repository visibility.
+
+## License and citation
+
+Project code is released under the [MIT License](LICENSE). Third-party
+materials remain subject to their applicable terms.
+
+If you use this software in research, cite it using [CITATION.cff](CITATION.cff).
+
+## Recorded voltage replay
+
+`seti_rf.triage.VoltageHistory` retains bounded complex-voltage chunks
+for one observation, beam, tuning, and polarization. Candidate lookup uses
+half-open sample intervals on the same observation clock. Requests include
+an RF range, which is checked against the signed tuning. A successful
+lookup returns the full-band voltages over the requested time interval
+and the signed baseband endpoints for the requested RF range.
+
+Run an offline replay from any directory after installing the package:
+
+```sh
+seti-rf-replay path/to/manifest.json > evidence.jsonl
+```
+
+The manifest contains a `stream` object matching `VoltageStream`, an
+integer `capacity_samples`, and an `events` array in arrival order. A
+chunk event has `type: "chunk"`, `path` (little-endian CF32, relative
+to the manifest), `first_sample`, `sample_count`, and optional
+`file_sample` (zero-based source offset). A candidate event has
+`type: "candidate"`, `id`, `first_sample`, `stop_sample`, `low_hz`,
+and `high_hz`. It may override stream fields in a `stream` object
+and select the `gps_l1_ca` probe with `probe`.
+
+The output contributes one JSON record per candidate, including the
+original candidate record, lookup status, and any probe result or error.
+
+The GPS probe checks whether the requested RF interval overlaps the GPS L1
+C/A main lobe. A match identifies a GPS code somewhere in the sampled
+voltage cutout. A second signal can occupy the same interval. Each
+candidate keeps its identifier when a probe is unknown or fails.
+
+### Search drifting lines in a paired power cutout
+
+`seti_rf.triage.search_tracks` searches a bounded window of simultaneous
+target and reference power. This example checks the grids of paired ATA HDF5
+files, reads one polarization and honors the recorded masks.
+
+```python
+import h5py
+import numpy as np
+from seti_rf.triage import PairedFilterbanks, search_tracks
+
+with h5py.File("target.h5") as target, h5py.File("reference.h5") as reference:
+    grid = PairedFilterbanks(target, reference).grid
+    beams = []
+    for f in (target, reference):
+        power = f["data"][:12, 0, :65536].astype(float)
+        if "mask" in f:
+            power[f["mask"][:12, 0, :65536] != 0] = np.nan
+        beams.append(power)
+    for hit in search_tracks(*beams):
+        drift_hz_s = (hit.displacement * grid.channel_step_mhz * 1e6 /
+                      ((beams[0].shape[0] - 1) * grid.integration_seconds))
+        print(hit.first, drift_hz_s, hit.score, hit.flagged)
+```
+
+The score measures summed target excess in local noise units. Every candidate
+is returned, including those flagged for lower review priority. The two ratio
+fields give the strongest qualifying integrated and two-row reference evidence
+within a fixed offset of one bin. A missing qualifying measurement is recorded
+as negative infinity. The default flag threshold is 0.30 in beam-normalized
+power. These ratios are sensitive to relative beam response and noise.
+The detector requires complete target tracks, tries one slope per integer end
+displacement, and merges competing peaks within twice the maximum displacement
+plus one channel at their starting frequencies. Closely spaced tracks may merge.

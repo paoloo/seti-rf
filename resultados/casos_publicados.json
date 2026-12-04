@@ -1,0 +1,124 @@
+[
+  {
+    "figure": 7,
+    "inputs": [
+      {
+        "url": "https://bldata.berkeley.edu/ATLAS/ATA_ATLAS/2025-07-09-05:20:16/fil_60865_21975_69910034_JPLH_ATLAS_0001/LoA.C1504/fil_60865_21975_69910034_JPLH_ATLAS_0001-beam0000.fbh5",
+        "first_channel": 26689536,
+        "stop_channel": 26722304,
+        "rows": 19,
+        "data_sha256": "680110b68ba1b79fb95c14fc01be23497980c027f8cecd150f721c06e2286cff",
+        "mask_sha256": "6e97549523a55674ddcbc797eacf862d60ecf51eff7248014c1e612940053ece"
+      },
+      {
+        "url": "https://bldata.berkeley.edu/ATLAS/ATA_ATLAS/2025-07-09-05:20:16/fil_60865_21975_69910034_JPLH_ATLAS_0001/LoA.C1504/fil_60865_21975_69910034_JPLH_ATLAS_0001-beam0001.fbh5",
+        "first_channel": 26689536,
+        "stop_channel": 26722304,
+        "rows": 19,
+        "data_sha256": "1105f2e4f4006f5c1c84e713f92dc73e00fa3765230f93d6b851281955496744",
+        "mask_sha256": "6e97549523a55674ddcbc797eacf862d60ecf51eff7248014c1e612940053ece"
+      }
+    ],
+    "center_mhz": 1626.675919,
+    "half_width_hz": 500,
+    "counts": [
+      {
+        "db": 1.5,
+        "on_pixels": 437,
+        "paired_pixels": 70,
+        "rows_with_pairs": 3
+      },
+      {
+        "db": 2,
+        "on_pixels": 330,
+        "paired_pixels": 7,
+        "rows_with_pairs": 1
+      },
+      {
+        "db": 3,
+        "on_pixels": 253,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 4,
+        "on_pixels": 167,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 6,
+        "on_pixels": 64,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 12,
+        "on_pixels": 0,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      }
+    ]
+  },
+  {
+    "figure": 8,
+    "inputs": [
+      {
+        "url": "https://bldata.berkeley.edu/ATLAS/ATA_ATLAS/2025-07-05-04:50:14/fil_60861_19928_48691345_JPLH_ATLAS_0001/LoC.C0544/fil_60861_19928_48691345_JPLH_ATLAS_0001-beam0000.fbh5",
+        "first_channel": 36536320,
+        "stop_channel": 36569088,
+        "rows": 19,
+        "data_sha256": "44ecf91b47e82f64581d7469a3184cbccdd6396623b99bd5de99670dd93a00fc",
+        "mask_sha256": "6e97549523a55674ddcbc797eacf862d60ecf51eff7248014c1e612940053ece"
+      },
+      {
+        "url": "https://bldata.berkeley.edu/ATLAS/ATA_ATLAS/2025-07-05-04:50:14/fil_60861_19928_48691345_JPLH_ATLAS_0001/LoC.C0544/fil_60861_19928_48691345_JPLH_ATLAS_0001-beam0001.fbh5",
+        "first_channel": 36536320,
+        "stop_channel": 36569088,
+        "rows": 19,
+        "data_sha256": "58a4decdb3e949494f60795ad9487915ad417ba559a30de926345adf42fabbb0",
+        "mask_sha256": "6e97549523a55674ddcbc797eacf862d60ecf51eff7248014c1e612940053ece"
+      }
+    ],
+    "center_mhz": 5197.461827,
+    "half_width_hz": 250,
+    "counts": [
+      {
+        "db": 1.5,
+        "on_pixels": 21,
+        "paired_pixels": 7,
+        "rows_with_pairs": 6
+      },
+      {
+        "db": 2,
+        "on_pixels": 3,
+        "paired_pixels": 1,
+        "rows_with_pairs": 1
+      },
+      {
+        "db": 3,
+        "on_pixels": 0,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 4,
+        "on_pixels": 0,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 6,
+        "on_pixels": 0,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      },
+      {
+        "db": 12,
+        "on_pixels": 0,
+        "paired_pixels": 0,
+        "rows_with_pairs": 0
+      }
+    ]
+  }
+]

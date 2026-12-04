@@ -1,0 +1,37 @@
+
+turbo_seti version 2.3.2
+blimpy version 2.1.4
+h5py version 3.16.0
+hdf5plugin version 7.1.0
+HDF5 library version 2.0.0
+
+
+HDF5 header info: {'fch1': 4007.7500009536743, 'foff': 1.9073486328125e-06, 'nbits': 32, 'nchans': 65536, 'nifs': 1, 'source_name': 'JPLH_ATLAS', 'src_dej': <Angle -18.45039187 deg>, 'src_raj': <Angle 17.79543933 hourangle>, 'telescope_id': 9, 'tsamp': 16.777216, 'tstart': 60866.22251157407}
+
+Starting ET search with parameters: datafile=holdout/turbo-original/2025-07-10-b1.h5, max_drift=0.13, min_drift=0.0, snr=8.0, out_dir=holdout/results/turbo-original, coarse_chans=, flagging=False, n_coarse_chan=1, kernels=None, gpu_id=0, gpu_backend=False, blank_dc=False, precision=1, append_output=False, log_level_int=20, obs_info={'pulsar': 0, 'pulsar_found': 0, 'pulsar_dm': 0.0, 'pulsar_snr': 0.0, 'pulsar_stats': array([0., 0., 0., 0., 0., 0.]), 'RFI_level': 0.0, 'Mean_SEFD': 0.0, 'psrflux_Sens': 0.0, 'SEFDs_val': [0.0], 'SEFDs_freq': [0.0], 'SEFDs_freq_up': [0.0]}
+
+Computed drift rate resolution: 0.010335167065601458
+
+Top hit found! SNR 8.721988, Drift Rate -0.007579, index 24217
+Top hit found! SNR 9.840886, Drift Rate -0.022737, index 26905
+Top hit found! SNR 8.553967, Drift Rate 0.015158, index 48647
+Top hit found! SNR 8.413082, Drift Rate -0.015158, index 49054
+Top hit found! SNR 9.595702, Drift Rate 0.007579, index 51128
+Top hit found! SNR 8.185499, Drift Rate 0.015158, index 51434
+Top hit found! SNR 11.542302, Drift Rate 0.007579, index 54317
+Top hit found! SNR 8.011382, Drift Rate 0.007579, index 54552
+Top hit found! SNR 9.932252, Drift Rate 0.015158, index 55686
+Top hit found! SNR 8.258024, Drift Rate 0.015158, index 56232
+Top hit found! SNR 8.165049, Drift Rate 0.007579, index 58151
+Top hit found! SNR 8.860455, Drift Rate 0.007579, index 58234
+Top hit found! SNR 11.504297, Drift Rate 0.007579, index 60341
+Top hit found! SNR 20.027756, Drift Rate 0.015158, index 61758
+Top hit found! SNR 9.197600, Drift Rate -0.007579, index 61976
+Top hit found! SNR 10.698964, Drift Rate -0.015158, index 62066
+Top hit found! SNR 15.193878, Drift Rate 0.007579, index 62611
+Top hit found! SNR 8.678931, Drift Rate 0.007579, index 63807
+Top hit found! SNR 8.817505, Drift Rate 0.015158, index 63884
+Top hit found! SNR 9.892102, Drift Rate 0.007579, index 64835
+
+===== Search time: 0.01 minutes
+===== END OF LOG

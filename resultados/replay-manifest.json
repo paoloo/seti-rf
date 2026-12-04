@@ -1,0 +1,86 @@
+{
+  "stream": {
+    "observation": "gps-recording-control-replay",
+    "beam": "0",
+    "tuning": "L1",
+    "polarization": "single",
+    "sample_rate_hz": 4000000,
+    "center_hz": 1575420000
+  },
+  "capacity_samples": 9000,
+  "events": [
+    {
+      "type": "chunk",
+      "path": "gps.cf32",
+      "first_sample": 0,
+      "sample_count": 2000,
+      "file_sample": 0
+    },
+    {
+      "type": "chunk",
+      "path": "gps.cf32",
+      "first_sample": 2000,
+      "sample_count": 2000,
+      "file_sample": 2000
+    },
+    {
+      "type": "candidate",
+      "id": "gps-crossing",
+      "first_sample": 0,
+      "stop_sample": 4000,
+      "low_hz": 1574397000,
+      "high_hz": 1576443000,
+      "probe": "gps_l1_ca"
+    },
+    {
+      "type": "chunk",
+      "path": "control.cf32",
+      "first_sample": 4100,
+      "sample_count": 4000,
+      "file_sample": 0
+    },
+    {
+      "type": "candidate",
+      "id": "gap",
+      "first_sample": 3900,
+      "stop_sample": 4300,
+      "low_hz": 1574397000,
+      "high_hz": 1576443000
+    },
+    {
+      "type": "candidate",
+      "id": "control",
+      "first_sample": 4100,
+      "stop_sample": 8100,
+      "low_hz": 1574397000,
+      "high_hz": 1576443000,
+      "probe": "gps_l1_ca"
+    },
+    {
+      "type": "candidate",
+      "id": "tuning-mismatch",
+      "first_sample": 4100,
+      "stop_sample": 8100,
+      "low_hz": 1574397000,
+      "high_hz": 1576443000,
+      "stream": {
+        "tuning": "other"
+      }
+    },
+    {
+      "type": "chunk",
+      "path": "control.cf32",
+      "first_sample": 8100,
+      "sample_count": 4000,
+      "file_sample": 0
+    },
+    {
+      "type": "candidate",
+      "id": "expired",
+      "first_sample": 0,
+      "stop_sample": 2000,
+      "low_hz": 1574397000,
+      "high_hz": 1576443000
+    }
+  ]
+}
