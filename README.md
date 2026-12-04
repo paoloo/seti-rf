@@ -104,3 +104,38 @@ The GPS probe checks whether the requested RF interval overlaps the GPS L1
 C/A main lobe. A match identifies a GPS code somewhere in the sampled
 voltage cutout. A second signal can occupy the same interval. Each
 candidate keeps its identifier when a probe is unknown or fails.
+
+### Search drifting lines in a paired power cutout
+
+`seti_rf.triage.search_tracks` searches a bounded window of simultaneous
+target and reference power. This example checks the grids of paired ATA HDF5
+files, reads one polarization and honors the recorded masks.
+
+```python
+import h5py
+import numpy as np
+from seti_rf.triage import PairedFilterbanks, search_tracks
+
+with h5py.File("target.h5") as target, h5py.File("reference.h5") as reference:
+    grid = PairedFilterbanks(target, reference).grid
+    beams = []
+    for f in (target, reference):
+        power = f["data"][:12, 0, :65536].astype(float)
+        if "mask" in f:
+            power[f["mask"][:12, 0, :65536] != 0] = np.nan
+        beams.append(power)
+    for hit in search_tracks(*beams):
+        drift_hz_s = (hit.displacement * grid.channel_step_mhz * 1e6 /
+                      ((beams[0].shape[0] - 1) * grid.integration_seconds))
+        print(hit.first, drift_hz_s, hit.score, hit.flagged)
+```
+
+The score measures summed target excess in local noise units. Every candidate
+is returned, including those flagged for lower review priority. The two ratio
+fields give the strongest qualifying integrated and two-row reference evidence
+within a fixed offset of one bin. A missing qualifying measurement is recorded
+as negative infinity. The default flag threshold is 0.30 in beam-normalized
+power. These ratios are sensitive to relative beam response and noise.
+The detector requires complete target tracks, tries one slope per integer end
+displacement, and merges competing peaks within twice the maximum displacement
+plus one channel at their starting frequencies. Closely spaced tracks may merge.
