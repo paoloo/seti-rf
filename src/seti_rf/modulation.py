@@ -157,3 +157,39 @@ def probe_modulation(cutout):
             "low_hz": req.low_hz, "high_hz": req.high_hz,
             "decoder_order": [mode for mode in order if mode != "pocsag1200" or width > 4000],
             "decodes": results}
+
+
+def compare_modulation_evidence(target, reference):
+    """Compare modulation probes for synchronized candidate boxes on distinct beams.
+
+    Supply VoltageEvidence from VoltageHistory.annotate(request, probe_modulation).
+    Sample indices on both streams must refer to the same observation clock.
+    A missing cutout or failed decoder leaves coincidence unevaluated (None).
+    """
+    from seti_rf.voltage import LookupStatus
+
+    def window(evidence):
+        req = evidence.request
+        return (req.stream.observation, req.stream.polarization, req.stream.sample_rate_hz,
+                req.first_sample, req.stop_sample, req.low_hz, req.high_hz)
+
+    if target.request.stream.beam == reference.request.stream.beam or window(target) != window(reference):
+        raise ValueError("expected distinct beams on the same observation, polarization, sample interval and RF band")
+
+    def supported(evidence):
+        if evidence.status != LookupStatus.COMPLETE or evidence.probe_error or evidence.probe_result is None:
+            return None
+        decodes = evidence.probe_result["decodes"]
+        payloads = {}
+        for mode, fields in decodes.items():
+            if not fields.get("supported") or not fields.get("text"):
+                continue
+            address = fields.get("address") if mode == "pocsag1200" else None
+            if mode == "pocsag1200" and address is None:
+                continue
+            payloads[mode] = (fields["text"], address)
+        return payloads
+
+    on, off = supported(target), supported(reference)
+    matches = None if on is None or off is None else sorted(mode for mode in on if on[mode] == off.get(mode))
+    return {"target": on, "reference": off, "matching_protocols": matches}

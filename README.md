@@ -172,3 +172,5 @@ readings carry `text_hypothesis`; `supported` means the keying is compatible.
 A POCSAG `checked_address` has passed framing, BCH and parity checks.
 Applications can show these fields beside the original candidate. Each replay
 record retains its own identifier and RF interval.
+
+For simultaneous candidate boxes, call `seti_rf.modulation.compare_modulation_evidence(target, reference)` on the results of `VoltageHistory.annotate(request, probe_modulation)` for the two beams. Both requests use the same observation clock, polarization, sample range and physical RF bounds. The result lists the supported text in each beam and the protocols with identical decoded content. Paging matches also require the same address. A missing beam or failed probe yields `matching_protocols=None`. A completed comparison with no agreement yields an empty list. The caller retains the individual evidence records and the candidate.
