@@ -18,7 +18,10 @@ python -m pip install 'git+ssh://git@github.com/paoloo/seti-rf.git'
 
 Only the bundle repository requires GitHub access. The numerical
 dependencies are installed by pip. A local checkout also supports
-`python -m pip install ".[dev]"`.
+`python -m pip install ".[dev]"`. For faster narrowband drift searches,
+install `python -m pip install ".[fast]"` from the checkout. The track
+search automatically uses Bottleneck for the block medians when available.
+The standard installation batches the same calculations with NumPy.
 
 ## Use
 

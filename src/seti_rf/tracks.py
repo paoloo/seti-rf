@@ -5,6 +5,11 @@ import warnings
 import numpy as np
 from scipy.ndimage import maximum_filter1d
 
+try:
+    from bottleneck import nanmedian as _fast_nanmedian
+except ImportError:
+    _fast_nanmedian = None
+
 
 @dataclass(frozen=True)
 class DriftCandidate:
@@ -18,23 +23,47 @@ class DriftCandidate:
     flagged: bool
 
 
-def _standardize(power):
-    """Standardize each row locally, merging a short trailing block."""
-    output = np.full(power.shape, np.nan)
-    width = power.shape[1]
-    # All-masked blocks are expected in filterbanks.
+def _block_medians(blocks):
+    """Use the dense median kernel for complete blocks, ignoring NaNs elsewhere."""
+    if _fast_nanmedian is not None:
+        return _fast_nanmedian(blocks, axis=1)
+    missing = np.isnan(blocks).any(axis=1)
+    if not missing.any():
+        return np.median(blocks, axis=1)
+    medians = np.empty(len(blocks))
+    if not missing.all():
+        medians[~missing] = np.median(blocks[~missing], axis=1, overwrite_input=True)
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "All-NaN slice encountered", RuntimeWarning)
-        for start in range(0, width, 1024):
-            if start and width - start < 32:
-                break
-            stop = min(start + 1024, width)
-            if width - stop < 32:
-                stop = width
-            block = power[:, start:stop]
-            centered = block - np.nanmedian(block, axis=1, keepdims=True)
-            scale = 1.4826 * np.nanmedian(abs(centered), axis=1, keepdims=True)
-            output[:, start:stop] = centered / np.where(scale > 0, scale, np.nan)
+        medians[missing] = np.nanmedian(blocks[missing], axis=1, overwrite_input=True)
+    return medians
+
+
+def _normalize_blocks(blocks):
+    """Normalize writable row blocks in place with bounded scratch space."""
+    batch = max(1, 65536 // blocks.shape[1])
+    for start in range(0, len(blocks), batch):
+        values = blocks[start:start + batch]
+        values -= _block_medians(values)[:, None]
+        scales = 1.4826 * _block_medians(abs(values))
+        values /= np.where(scales > 0, scales, np.nan)[:, None]
+
+
+def _standardize(power):
+    """Standardize each row locally, merging a short trailing block."""
+    output = np.array(power, dtype=float, copy=True, order="C")
+    width = output.shape[1]
+    full, tail = divmod(width, 1024)
+    if not tail:
+        _normalize_blocks(output.reshape(-1, 1024))
+    else:
+        if full and tail < 32:
+            full -= 1
+        end = full * 1024
+        for row in output:
+            if end:
+                _normalize_blocks(row[:end].reshape(-1, 1024))
+            _normalize_blocks(row[None, end:])
     return output
 
 
@@ -48,6 +77,30 @@ def _path_sum(beam, offsets):
         for row, offset in zip(beam, offsets):
             result[left:right] += row[left + offset:right + offset]
     return result
+
+
+def _reference_contrasts(on, off, starts, displacements, phase, threshold):
+    """Evaluate the three fixed reference offsets for a batch of candidate tracks."""
+    rows, width = on.shape
+    times = np.arange(rows)
+    path = starts[:, None] + np.rint(displacements[:, None] * phase).astype(int)
+    target = on[times, path]
+    average = target.mean(axis=1)
+    integrated = np.full(len(starts), -np.inf)
+    intermittent = np.full(len(starts), -np.inf)
+    for delta in (-1, 0, 1):
+        channels = path + delta
+        inside = (channels.min(axis=1) >= 0) & (channels.max(axis=1) < width) & (average > 0)
+        ref = off[times, channels.clip(0, width - 1)]
+        persistent = inside & np.isfinite(ref).all(axis=1) & (ref.sum(axis=1) / np.sqrt(rows) >= threshold)
+        integrated[persistent] = np.fmax(integrated[persistent],
+                                         ref.mean(axis=1)[persistent] / average[persistent])
+        strong = inside[:, None] & (ref >= 3.5) & np.isfinite(ref) & (target > 0)
+        ratios = np.full(ref.shape, -np.inf)
+        np.divide(ref, np.maximum(target, average[:, None]), out=ratios, where=strong)
+        ratios.partition(rows - 2, axis=1)
+        np.fmax(intermittent, ratios[:, -2], out=intermittent)
+    return integrated, intermittent
 
 
 def search_tracks(target, reference, *, max_displacement=None, threshold=8., contrast=.30,
@@ -83,34 +136,27 @@ def search_tracks(target, reference, *, max_displacement=None, threshold=8., con
         offsets = np.rint(phase * drift).astype(int)
         scores = _standardize(_path_sum(on, offsets)[None, :])[0]
         better = scores > best
-        best[better], drifts[better] = scores[better], drift
+        np.copyto(best, scores, where=better)
+        drifts[better] = drift
 
     # One candidate per local peak. Equal-height plateaus use the first bin.
     radius = 2 * distance + 1
     peaks = np.flatnonzero((best >= threshold) & (best == maximum_filter1d(best, 2 * radius + 1)))
-    candidates = []
+    selected = []
     occupied = np.zeros(width, dtype=bool)
     for first in peaks[np.argsort(-best[peaks], kind="stable")]:
-        if occupied[first]:
-            continue
-        occupied[max(0, first - radius):first + radius + 1] = True
-        drift = drifts[first]
-        path = first + np.rint(phase * drift).astype(int)
-        target_power = on[np.arange(rows), path]
-        average = target_power.mean()
-        integrated, intermittent = -np.inf, -np.inf
-        for delta in (-1, 0, 1):
-            channels = path + delta
-            if average <= 0 or channels.min() < 0 or channels.max() >= width:
-                continue
-            ref = off[np.arange(rows), channels]
-            if np.all(np.isfinite(ref)) and ref.sum() / np.sqrt(rows) >= reference_threshold:
-                integrated = max(integrated, ref.mean() / average)
-            strong = np.isfinite(ref) & (ref >= 3.5) & (target_power > 0)
-            if strong.sum() >= 2:
-                ratios = ref[strong] / np.maximum(target_power[strong], average)
-                intermittent = max(intermittent, np.partition(ratios, -2)[-2])
-        candidates.append(DriftCandidate(int(first), int(drift), float(best[first]),
-                                         float(integrated), float(intermittent),
-                                         bool(max(integrated, intermittent) >= contrast)))
+        if not occupied[first]:
+            selected.append(first)
+            occupied[max(0, first - radius):first + radius + 1] = True
+
+    candidates = []
+    # Limit the temporary candidate-by-integration arrays on long observations.
+    batch_size = max(1, 65536 // rows)
+    for start in range(0, len(selected), batch_size):
+        bins = np.asarray(selected[start:start + batch_size])
+        integrated, intermittent = _reference_contrasts(on, off, bins, drifts[bins], phase,
+                                                        reference_threshold)
+        for first, total, brief in zip(bins, integrated, intermittent):
+            candidates.append(DriftCandidate(int(first), int(drifts[first]), float(best[first]),
+                                             float(total), float(brief), bool(max(total, brief) >= contrast)))
     return candidates
