@@ -57,3 +57,13 @@ because the data and report paths are absolute.
 | [`demo.gif`](./demo.gif) | Animated preview of the recording, 10 fps at 960 px, for inline display on GitHub. |
 
 Git ignores the local replay fixture and generated JSON report.
+
+## SETI presentation replay
+
+With this checkout installed, generate the 20-second data file and graph from the original demo recording.
+
+```sh
+python tools/seti_presentation.py presentation --source tests/cyberether/live.cf32
+```
+
+For an existing seti20.cf32, regenerate paths with `python tools/seti_presentation.py presentation`. Open presentation/seti20.yaml with the same CyberEther Python runtime as above. The graph writes completed.jsonl after each full loop. The packet layout differs from live.cf32. Each 100 ms packet holds 100 × 1344 little-endian unsigned 16-bit powers and 4000 signed 16-bit complex GPS samples. The first five seconds of the recorded ATA background repeat. The graph identifies a simulated GPS code, Morse text and periodic interference and highlights two injected dispersed pulses. The GPS display is a boosted spectral illustration. The Morse signal uses the text CQ QO100 at a demonstration frequency in the ATA band.
