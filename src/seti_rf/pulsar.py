@@ -44,6 +44,10 @@ def screen(power):
                 | (scatter > 3 * np.median(scatter[valid])))
     if channels.all():
         raise ValueError("all channels masked")
+    # A steady additive carrier raises the mean without a proportional
+    # increase in thermal fluctuations. Compare fractional scatter locally.
+    relative = np.where(valid, scatter, np.median(scatter[valid]))
+    channels |= relative < 0.5 * median_filter(relative, size=17, mode="reflect")
     z = (x - level) / np.where(valid, scale, 1)
     missing = ~np.isfinite(z) | ~valid
     z[missing] = 0
@@ -53,7 +57,7 @@ def screen(power):
     # Require simultaneous excess across the band. A dispersed pulse
     # normally occupies only a small fraction of channels at a time.
     band = z[:, ~channels]
-    impulses = ((band > 5).mean(axis=1) >= 0.25) | ((band > 2.5).mean(axis=1) >= 0.5)
+    impulses = ((band > 5).mean(axis=1) >= 0.25) | ((band > 1).mean(axis=1) >= 0.5)
     rejected = missing | channels | impulses[:, None]
     return Station(z, rejected, channels, impulses)
 

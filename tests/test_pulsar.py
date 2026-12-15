@@ -50,3 +50,15 @@ def test_control_and_bad_input():
         delays([0, 100], .01, 1)
     with pytest.raises(ValueError):
         compare_sites(np.ones(1024), np.ones(1024), .001, .256)
+
+
+def test_weak_common_excess_and_steady_carrier():
+    rng = np.random.default_rng(613)
+    x = rng.normal(100, 1, (4096, 128))
+    x[:, 15] += 155  # below the threefold power cut
+    x[106] += 1.8
+    x[301, :8] += 20
+    st = screen(x)
+    assert np.flatnonzero(st.channels).tolist() == [15]
+    assert np.flatnonzero(st.impulses).tolist() == [106]
+    assert not st.rejected[301, :8].any()
