@@ -177,3 +177,39 @@ Applications can show these fields beside the original candidate. Each replay
 record retains its own identifier and RF interval.
 
 For simultaneous candidate boxes, call `seti_rf.modulation.compare_modulation_evidence(target, reference)` on the results of `VoltageHistory.annotate(request, probe_modulation)` for the two beams. Both requests use the same observation clock, polarization, sample range and physical RF bounds. The result lists the supported text in each beam and the protocols with identical decoded content. Paging matches also require the same address. A missing beam or failed probe yields `matching_protocols=None`. A completed comparison with no agreement yields an empty list. The caller retains the individual evidence records and the candidate.
+
+### Targeted pulsar check at two observatories
+
+Use independent station masks when both telescopes point at the same source.
+Coincidence alone cannot identify interference in this geometry. For each
+station supply integrated dual-polarization power shaped (time, channel),
+with missing samples represented by NaN. Use the same time origin, cadence,
+frequency reference and duration for the two series.
+
+```python
+import numpy as np
+from seti_rf.pulsar import screen, search, dedisperse, compare_sites
+
+dt = 0.00262144  # seconds per integration
+period, dm = 0.739681922904, 19.6191  # B1508+55
+series = []
+for power, mhz in [(power_ie, frequencies_ie), (power_se, frequencies_se)]:
+    station = screen(power)
+    data = station.cleaned
+    hit = search(data, mhz, dt, period + np.arange(-120, 121, 4)*1e-6,
+                 np.r_[0, np.arange(18.6, 20.71, .02)], dm)
+    print(hit["period"], hit["dm"], station.rejected.mean())
+    series.append(dedisperse(data, mhz, dt, dm))
+print(compare_sites(*series, dt, period))
+```
+
+The screen removes anomalous channels and simultaneous broadband impulses,
+clips extremes at five robust scale units and subtracts a 151-sample
+moving mean. These defaults target short, dispersed pulses sampled every
+few milliseconds. They can attenuate slow or low-dispersion sources.
+The search ranks folded peaks by contrast against the median absolute
+deviation scaled by 1.4826. This score has no calibrated false-alarm
+probability. The comparison measures similarity of pulse fluctuations
+against whole-rotation offsets. Correct larger station timing offsets
+before comparing sites. This is an intensity analysis and preserves no
+voltage phase for coherent beamforming.
