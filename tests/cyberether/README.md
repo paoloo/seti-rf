@@ -4,8 +4,7 @@ The Python block imports the installed `seti-rf` package and processes
 the replay as it arrives. CyberEther shows a scrolling ATA waterfall and
 a detection table. The demo reports GPS L1 C/A from recorded IQ, a
 dispersed ATA pulse at the supplied DM of 219.81 pc cm⁻³, and a synthetic
-pulsed drifting carrier. Each detection is boxed on the waterfall where
-it appears: the Python block sets the output tensor's `boxes` attribute
+pulsed drifting carrier. Only detections in the ATA power stream receive waterfall boxes. GPS code identifications appear in the table with source `gps_iq`. For ATA events, the Python block sets the output tensor's `boxes` attribute
 with `seti_rf.cyberether.ScrollingWaterfall`, and the Frame block draws
 the boxes as the waterfall scrolls. The dispersed pulse is traced by one
 box per sub-band along its sweep. Boxes need a CyberEther build whose
@@ -16,7 +15,7 @@ a four-second hold at the end.
 
 [![CyberEther replay showing the ATA waterfall and detection table](./demo.gif)](./output-small.mp4)
 
-Select the animation to open the full-resolution MP4.
+The animation and MP4 show the earlier replay display. The current graph includes a source column and boxes only the ATA detections.
 
 ## Run on macOS
 
@@ -58,3 +57,13 @@ because the data and report paths are absolute.
 | [`demo.gif`](./demo.gif) | Animated preview of the recording, 10 fps at 960 px, for inline display on GitHub. |
 
 Git ignores the local replay fixture and generated JSON report.
+
+## SETI presentation replay
+
+With this checkout installed, generate the 20-second data file and graph from the original demo recording.
+
+```sh
+python tools/seti_presentation.py presentation --source tests/cyberether/live.cf32
+```
+
+For an existing seti20.cf32, regenerate paths with `python tools/seti_presentation.py presentation`. Open presentation/seti20.yaml with the same CyberEther Python runtime as above. The graph writes completed.jsonl after each full loop. The packet layout differs from live.cf32. Each 100 ms packet holds 100 × 1344 little-endian unsigned 16-bit powers and 4000 signed 16-bit complex GPS samples. The first five seconds of the recorded ATA background repeat. The graph identifies a simulated GPS code, Morse text and periodic interference and highlights two injected dispersed pulses. The GPS display is a boosted spectral illustration. The Morse signal uses the text CQ QO100 at a demonstration frequency in the ATA band.

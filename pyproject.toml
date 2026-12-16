@@ -13,9 +13,11 @@ license-files = ["LICENSE"]
 dependencies = ["numpy>=1.24", "scipy>=1.11", "h5py>=3.9"]
 
 [project.optional-dependencies]
+fast = ["bottleneck>=1.4.2"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
+seti-rf-replay = "seti_rf.replay:main"
 sigint-cli = "sigint.sigint_cli:main"
 sigint-gui = "sigint.gui.app:main"
 sigint-rfi = "sigint_rfi.cli:main"

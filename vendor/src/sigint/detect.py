@@ -252,13 +252,12 @@ def classify_modulation(samples: np.ndarray, sample_rate: float,
     order = np.argsort(db[band])[::-1]
     i1 = idx_band[order[0]]
     i2 = next((idx_band[o] for o in order[1:]
-               if abs(idx_band[o] - i1) * (sample_rate / len(db)) > 200), None)
+               if abs(freqs[idx_band[o]] - freqs[i1]) > 200), None)
     two_tone = 0.0
     if i2 is not None:
-        res = sample_rate / len(db)
         b1 = np.abs(freqs - freqs[i1]) <= 50.0
         b2 = np.abs(freqs - freqs[i2]) <= 50.0
-        two_tone = float((p[b1].sum() + p[b2].sum()) / (p[band].sum() + 1e-20))
+        two_tone = float(p[(b1 | b2) & band].sum() / total)
     env = np.abs(x if complex_input else _analytic(x))
     env_cv = float(env.std() / (env.mean() + 1e-12))
     lin = pb + 1e-20

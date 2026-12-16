@@ -18,7 +18,10 @@ python -m pip install 'git+ssh://git@github.com/paoloo/seti-rf.git'
 
 Only the bundle repository requires GitHub access. The numerical
 dependencies are installed by pip. A local checkout also supports
-`python -m pip install ".[dev]"`.
+`python -m pip install ".[dev]"`. For faster narrowband drift searches,
+install `python -m pip install ".[fast]"` from the checkout. The track
+search automatically uses Bottleneck for the block medians when available.
+The standard installation batches the same calculations with NumPy.
 
 ## Use
 
@@ -82,10 +85,10 @@ an RF range, which is checked against the signed tuning. A successful
 lookup returns the full-band voltages over the requested time interval
 and the signed baseband endpoints for the requested RF range.
 
-Run an offline replay with an installed copy of the package:
+Run an offline replay from any directory after installing the package:
 
 ```sh
-python tools/voltage_replay.py path/to/manifest.json > evidence.jsonl
+seti-rf-replay path/to/manifest.json > evidence.jsonl
 ```
 
 The manifest contains a `stream` object matching `VoltageStream`, an
@@ -99,3 +102,114 @@ and select the `gps_l1_ca` probe with `probe`.
 
 The output contributes one JSON record per candidate, including the
 original candidate record, lookup status, and any probe result or error.
+
+The GPS probe checks whether the requested RF interval overlaps the GPS L1
+C/A main lobe. A match identifies a GPS code somewhere in the sampled
+voltage cutout. A second signal can occupy the same interval. Each
+candidate keeps its identifier when a probe is unknown or fails.
+
+### Search drifting lines in a paired power cutout
+
+`seti_rf.triage.search_tracks` searches a bounded window of simultaneous
+target and reference power. This example checks the grids of paired ATA HDF5
+files, reads one polarization and honors the recorded masks.
+
+```python
+import h5py
+import numpy as np
+from seti_rf.triage import PairedFilterbanks, search_tracks
+
+with h5py.File("target.h5") as target, h5py.File("reference.h5") as reference:
+    grid = PairedFilterbanks(target, reference).grid
+    beams = []
+    for f in (target, reference):
+        power = f["data"][:12, 0, :65536].astype(float)
+        if "mask" in f:
+            power[f["mask"][:12, 0, :65536] != 0] = np.nan
+        beams.append(power)
+    for hit in search_tracks(*beams):
+        drift_hz_s = (hit.displacement * grid.channel_step_mhz * 1e6 /
+                      ((beams[0].shape[0] - 1) * grid.integration_seconds))
+        print(hit.first, drift_hz_s, hit.score, hit.flagged)
+```
+
+The score measures summed target excess in local noise units. Every candidate
+is returned, including those flagged for lower review priority. The two ratio
+fields give the strongest qualifying integrated and two-row reference evidence
+within a fixed offset of one bin. A missing qualifying measurement is recorded
+as negative infinity. The default flag threshold is 0.30 in beam-normalized
+power. These ratios are sensitive to relative beam response and noise.
+The detector requires complete target tracks, tries one slope per integer end
+displacement, and merges competing peaks within twice the maximum displacement
+plus one channel at their starting frequencies. Closely spaced tracks may merge.
+
+Set `reference_threshold=8` to keep the integrated reference gate fixed when
+varying the target search threshold. To display a hit in CyberEther, pass its
+cutout grid to `track_event`. For the slice starting at row and channel zero
+above, keep its origin and set the grid dimensions to the array dimensions.
+
+```python
+from dataclasses import replace
+from seti_rf.cyberether import track_event
+
+cutout_grid = replace(grid, rows=beams[0].shape[0], channels=beams[0].shape[1])
+events = [track_event(hit, cutout_grid) for hit in search_tracks(*beams)]
+ctx.output_attrs[0]["boxes"] = waterfall.boxes(now_s, events)
+```
+
+Here `waterfall` describes the displayed pixel grid. Its frequency bounds
+are channel **edges** and `flipped=True` puts the highest frequency at the
+left. Use `start_s` on `track_event` when the cutout starts later on the
+display timeline. Reference coincidence changes the review priority. The
+waveform decoder reports source identifications separately.
+
+### Modulation and decoded evidence for a voltage candidate
+
+Use `"probe": "modulation_decoders"` on a candidate in a CF32 replay manifest.
+Its RF limits select the samples in frequency and its midpoint supplies the
+receiver tuning. Use a positive bandwidth below half the IQ sample rate.
+The probe returns the spectral family, the family after checking keying, the
+decoder order, and readings from Morse, differential PSK31 and (for candidate
+bands wider than 4 kHz) the 1200-baud, ±2 kHz POCSAG profile. Morse and PSK31
+readings carry `text_hypothesis`; `supported` means the keying is compatible.
+A POCSAG `checked_address` has passed framing, BCH and parity checks.
+Applications can show these fields beside the original candidate. Each replay
+record retains its own identifier and RF interval.
+
+For simultaneous candidate boxes, call `seti_rf.modulation.compare_modulation_evidence(target, reference)` on the results of `VoltageHistory.annotate(request, probe_modulation)` for the two beams. Both requests use the same observation clock, polarization, sample range and physical RF bounds. The result lists the supported text in each beam and the protocols with identical decoded content. Paging matches also require the same address. A missing beam or failed probe yields `matching_protocols=None`. A completed comparison with no agreement yields an empty list. The caller retains the individual evidence records and the candidate.
+
+### Targeted pulsar check at two observatories
+
+Use independent station masks when both telescopes point at the same source.
+Coincidence alone cannot identify interference in this geometry. For each
+station supply integrated dual-polarization power shaped (time, channel),
+with missing samples represented by NaN. Use the same time origin, cadence,
+frequency reference and duration for the two series.
+
+```python
+import numpy as np
+from seti_rf.pulsar import screen, search, dedisperse, compare_sites
+
+dt = 0.00262144  # seconds per integration
+period, dm = 0.739681922904, 19.6191  # B1508+55
+series = []
+for power, mhz in [(power_ie, frequencies_ie), (power_se, frequencies_se)]:
+    station = screen(power)
+    data = station.cleaned
+    hit = search(data, mhz, dt, period + np.arange(-120, 121, 4)*1e-6,
+                 np.r_[0, np.arange(18.6, 20.71, .02)], dm)
+    print(hit["period"], hit["dm"], station.rejected.mean())
+    series.append(dedisperse(data, mhz, dt, dm))
+print(compare_sites(*series, dt, period))
+```
+
+The screen removes anomalous channels and simultaneous broadband impulses,
+clips extremes at five robust scale units and subtracts a 151-sample
+moving mean. These defaults target short, dispersed pulses sampled every
+few milliseconds. They can attenuate slow or low-dispersion sources.
+The search ranks folded peaks by contrast against the median absolute
+deviation scaled by 1.4826. This score has no calibrated false-alarm
+probability. The comparison measures similarity of pulse fluctuations
+against whole-rotation offsets. Correct larger station timing offsets
+before comparing sites. This is an intensity analysis and preserves no
+voltage phase for coherent beamforming.

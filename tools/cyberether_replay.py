@@ -74,7 +74,7 @@ def detect_gps(raw):
                        key=lambda hit: hit.peak_to_secondary)
             satellites.append({**asdict(best), "matching_epochs": count})
     if satellites:
-        return {"kind": "gps_l1_ca", "classification": "human_made",
+        return {"kind": "gps_l1_ca", "source": "gps_iq", "classification": "human_made",
                 "time_s": 0.0, "center_hz": GPS_CENTER_HZ, "satellites": satellites}
 
 
@@ -85,7 +85,7 @@ def detect_carrier(power, rf, dt):
     rows = np.flatnonzero(peak >= baseline * 10**(8 / 10))
     if len(rows) >= 20 and np.unique(channels[rows]).size <= 8:
         frequencies = rf[channels[rows]]
-        return {"kind": "pulsed_drifting_carrier", "classification": "human_made",
+        return {"kind": "pulsed_drifting_carrier", "source": "ata_power", "classification": "unknown",
                 "time_s": float(rows[0] * dt), "last_time_s": float(rows[-1] * dt),
                 "first_rf_mhz": float(frequencies[0]), "last_rf_mhz": float(frequencies[-1]),
                 "flagged_integrations": int(rows.size)}
@@ -112,7 +112,7 @@ def detect_pulse(power, rf, dt, dm):
     scale = 1.4826 * np.median(np.abs(sums - median))
     peak = int(sums.argmax())
     if scale > 0 and (sums[peak] - median) / scale >= 6:
-        return {"kind": "dispersed_pulse", "classification": "unknown",
+        return {"kind": "dispersed_pulse", "source": "ata_power", "classification": "unknown",
                 "time_s": peak * dt, "dm_pc_cm3": dm,
                 "robust_snr": float((sums[peak] - median) / scale)}
 
