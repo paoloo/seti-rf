@@ -213,3 +213,36 @@ probability. The comparison measures similarity of pulse fluctuations
 against whole-rotation offsets. Correct larger station timing offsets
 before comparing sites. This is an intensity analysis and preserves no
 voltage phase for coherent beamforming.
+
+### Blind phase search
+
+For one dominant stationary transmission in a complex I/Q window, try
+
+```python
+from seti_rf.signal import search_psk
+
+hit = search_psk(samples, sample_rate_hz)
+if hit is not None:
+    print(hit.order, hit.offset_hz, hit.score, hit.symbol_rate_hz)
+```
+
+No carrier, message, phase or symbol rate is required. The screen searches
+for 2, 4, 8 or 16 equally spaced phase states. It selects one band by
+spectral excess, rejects concentrated tones and searches powers of the
+amplitude-limited complex envelope. A fallback estimates a symbol clock
+and samples a filtered waveform at candidate symbol centers. The clock
+estimate is present only when the fallback supplies the result.
+The score is normalized spectral amplitude. The offset is signed in
+sample coordinates. The search width describes the selected FFT scale.
+
+Use at least 512 complex samples and leave space around the signal.
+Results depend on S/N, window length, pulse shaping and residual drift.
+An order is a symmetry hypothesis. QAM and other structured signals can
+also trigger. A missing hit leaves the signal unresolved. Never use this
+score alone to identify a message, veto RFI or establish a sky origin.
+
+In a recorded replay manifest use `"probe": "blind_psk"`. The RF range
+selects the search band and must span at least 512 Fourier bins. The
+returned `rf_hz` accounts for the sideband convention. To inspect a
+candidate for supported payloads, request `modulation_decoders`
+separately. Existing replay probes and defaults are unchanged.
