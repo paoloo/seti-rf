@@ -246,3 +246,37 @@ selects the search band and must span at least 512 Fourier bins. The
 returned `rf_hz` accounts for the sideband convention. To inspect a
 candidate for supported payloads, request `modulation_decoders`
 separately. Existing replay probes and defaults are unchanged.
+
+### Mirrored sidebands in a single beam
+
+Use complex voltages to look for a coherent relationship between two
+broad modulation bands, even when the central tone is weak or absent.
+
+```python
+from seti_rf.signal import search_sidebands
+
+hit = search_sidebands(samples, sample_rate_hz)
+if hit is not None:
+    print(hit.offset_hz, hit.lower_hz, hit.upper_hz, hit.contrast)
+```
+
+The defaults suit one second at 480 ksample/s. The search ranks a
+seven-group moving average of median power in 1 kHz groups and selects
+two 28 kHz slices. The two slice centers are reported in sampled Hz.
+The peak of their complex convolution gives a sum frequency. Half that
+frequency estimates the center, without using a carrier estimate. The
+threshold of 7 compares peak amplitude with median amplitude over the
+central half of the convolution. This ratio depends on bandwidth and
+window duration. It is not a false-alarm probability.
+
+Use `width_hz`, `bin_group_hz` and `threshold` to change the defaults.
+A group must span at least four Fourier bins. Leave adequate room for
+both slices and keep drift small over the selected interval. The probe
+tests one pair per window. Unrelated strong bands can obscure it. A
+match alone establishes neither the modulation protocol nor the origin.
+
+Set `"probe": "mirrored_sidebands"` in a replay manifest. The requested
+RF interval bounds the search. The result includes the physical center
+`rf_hz`, signed sample offsets and joint phase in radians. The phase
+depends on window start and receiver phase. Use separate manifests
+for each beam or polarization.

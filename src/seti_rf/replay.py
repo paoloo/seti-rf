@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from seti_rf.modulation import probe_modulation
+from seti_rf.sidebands import probe_sidebands
 from seti_rf.phase import probe_psk
 from seti_rf.signal import rfi
 from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
@@ -38,6 +39,7 @@ def replay(path):
         "gps_l1_ca": probe_gps,
         "modulation_decoders": probe_modulation,
         "blind_psk": probe_psk,
+        "mirrored_sidebands": probe_sidebands,
     }
     for event in manifest["events"]:
         if event["type"] == "chunk":
