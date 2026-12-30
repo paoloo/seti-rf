@@ -280,3 +280,69 @@ RF interval bounds the search. The result includes the physical center
 `rf_hz`, signed sample offsets and joint phase in radians. The phase
 depends on window start and receiver phase. Use separate manifests
 for each beam or polarization.
+
+### Comparing synchronized reference voltages
+
+Use complex spectra on the same FFT grid, with matching observation times,
+sampling rate, FFT length, polarization convention and spectral orientation.
+The caller aligns the beams. A reference must be displaced from the target
+for this use. Keep both original streams and their candidate lists.
+
+```python
+import numpy as np
+from seti_rf.triage import compare_waveforms, clean_reference
+from seti_rf.sidebands import select_pair
+
+# One second of simultaneous voltages at 480 ksample/s.
+x, y = [np.fft.fftshift(np.fft.fft(v)) for v in (on, off)]
+pair = select_pair(x, 1.)
+guards = [slice(k, k+28000) for k in (60000, 120000, 330000, 390000)]
+if pair is not None:
+    evidence = compare_waveforms(x, y, pair, guards)
+    print(evidence.corrected, evidence.lag_samples, evidence.matched)
+
+# Separate example, a 2 kHz band with independently measured leakage.
+band = slice(239000, 241000)
+result = clean_reference(x[band], y[band], nfft=len(x), leakage_bound=0.05)
+if result.applied:
+    derived = x.copy()
+    derived[band] = result.spectrum
+    cleaned_iq = np.fft.ifft(np.fft.ifftshift(derived))
+```
+
+Choose disjoint guard bands that sample the local noise without the signal.
+The waveform score takes the weaker of two normalized correlations at
+each lag, subtracts the guard median and maximizes over lags. The default
+0.012 threshold was studied for two 28,000-bin lobes, four equal guards
+and ±12 samples on this grid. Calibrate other setups explicitly. A score
+is evidence for inspection, never a source label.
+
+Only request subtraction where there is evidence of shared interference.
+The leakage bound must describe the **voltage** ratio after receiver
+calibration. The fit estimates reference delay and complex gain on even
+bins and applies them to odd bins, then reverses their roles. Unknown
+leakage, leakage above 0.10, an unusable reference or a gain times leakage
+above 0.15 leaves the returned copy unchanged. These limits are conservative
+operating choices. They cannot guarantee target preservation. Compare the
+original and derived detections. Do not use subtraction between co-pointed
+stations or two feeds of the same antenna.
+
+### Additional signal probes
+
+- Replay probes `sideband_survey` and `sideband_drift` search a selected RF
+  interval. The first masks bins above six times median amplitude on a
+  search copy and tests pairs among up to six broad peaks. The second
+  searches a linear drift grid from −2 to +2 Hz/s at 0.125 Hz/s steps.
+  Both require peak contrast of at least seven. Validate these settings
+  against the local passband and window length.
+- In `seti_rf.signal`, `survey_pairs`, `drift_peaks`, `component_peak` and
+  `strongest_component` take FFT-shifted spectra and bin spacing in Hz
+  (pass a slice before spacing for `component_peak`). A single lobe gives
+  its own frequency. Inferring the carrier needs a second lobe or a prior.
+- `phase_quality(iq, hit.order)` gives an optional QAM ambiguity flag
+  for a PSK candidate, or None for insufficient signal or noise.
+  It uses a noise-corrected fourth moment, tested on 16,384 samples.
+  Keep flagged signals for review.
+- `qo100_frames(audio)` returns CRC-valid frame starts in seconds for
+  the 400 bit/s P3-D beacon profile in 8 kHz real mono audio at 1500 Hz.
+  This is a known-profile check. No telemetry content is returned.
