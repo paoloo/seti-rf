@@ -152,6 +152,16 @@ def search_psk(samples, sample_rate_hz):
 
 def probe_psk(cutout):
     """Search a replay window, respecting physical RF limits and sideband."""
+    return _probe_phase(cutout, search_psk)
+
+
+def probe_oqpsk(cutout):
+    """Search only the requested RF interval for offset-quadrature timing."""
+    from .oqpsk import search_oqpsk
+    return _probe_phase(cutout, search_oqpsk)
+
+
+def _probe_phase(cutout, search):
     request = cutout.request
     stream = request.stream
     fs = stream.sample_rate_hz
@@ -165,14 +175,14 @@ def probe_psk(cutout):
     # Extract the requested RF interval before ranking signals.
     start, stop = np.searchsorted(np.fft.fftshift(np.fft.fftfreq(n, 1/fs)), [low, high])
     if start == 0 and stop == n:
-        hit = search_psk(samples, fs)
+        hit = search(samples, fs)
         center = 0.
     else:
         if stop - start < 512:
             raise ValueError("requested band must span at least 512 Fourier bins")
         bins = np.fft.fftshift(np.fft.fft(samples))[start:stop]
         center = (start + len(bins)//2 - n//2) * fs / n
-        hit = search_psk(np.fft.ifft(np.fft.ifftshift(bins)), fs * len(bins) / n)
+        hit = search(np.fft.ifft(np.fft.ifftshift(bins)), fs * len(bins) / n)
     if hit is None:
         return None
     offset = center + hit.offset_hz

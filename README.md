@@ -247,6 +247,40 @@ returned `rf_hz` accounts for the sideband convention. To inspect a
 candidate for supported payloads, request `modulation_decoders`
 separately. Existing replay probes and defaults are unchanged.
 
+### Offset quadrature timing in a single beam
+
+Use this optional probe on complex voltages from one dominant, pulse-shaped
+signal. It searches for timing consistent with offset QPSK without a supplied
+carrier, symbol rate or ephemeris.
+
+```python
+from seti_rf.signal import search_oqpsk
+
+hit = search_oqpsk(samples, sample_rate_hz)
+if hit is not None:
+    print(hit.offset_hz, hit.symbol_rate_hz)
+```
+
+Select `"probe": "blind_oqpsk"` for replay. Replay isolates the requested RF
+band first and reports the physical center in `rf_hz`. The Python API returns
+the signed offset in sample coordinates. Allow at least 512 Fourier bins,
+32 symbols and guard space at both band edges. Choose a band wide enough
+that twice the absolute center offset plus the symbol rate stays below
+half its bandwidth.
+
+Staggering the two quadratures by half a symbol can produce lines at
+`2f − R` and `2f + R` in the spectrum of the squared voltages. Their sum
+gives four times the carrier offset f and their separation gives twice
+the symbol rate R. The probe checks that the fourth-power peak agrees
+with the sum to within one Fourier bin, rejects strong tones and checks
+for aliases against the input spectrum. Both contrasts are FFT amplitude
+ratios relative to the rms across bins.
+
+The clock can disappear at low S/N or with little excess bandwidth.
+A missing pair leaves the modulation unresolved. Treat a match as a
+candidate for cross-beam comparison. It provides no transmitter identity,
+payload or automatic interference veto.
+
 ### Mirrored sidebands in a single beam
 
 Use complex voltages to look for a coherent relationship between two

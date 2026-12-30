@@ -10,7 +10,7 @@ import numpy as np
 from seti_rf.modulation import probe_modulation
 from seti_rf.satellite import probe_drift, probe_survey
 from seti_rf.sidebands import probe_sidebands
-from seti_rf.phase import probe_psk
+from seti_rf.phase import probe_oqpsk, probe_psk
 from seti_rf.signal import rfi
 from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
 
@@ -40,6 +40,7 @@ def replay(path):
         "gps_l1_ca": probe_gps,
         "modulation_decoders": probe_modulation,
         "blind_psk": probe_psk,
+        "blind_oqpsk": probe_oqpsk,
         "mirrored_sidebands": probe_sidebands,
         "sideband_survey": probe_survey,
         "sideband_drift": probe_drift,
