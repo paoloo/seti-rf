@@ -7,11 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
+from seti_rf.cyberether import structure_events
 from seti_rf.modulation import probe_modulation
 from seti_rf.satellite import probe_drift, probe_survey
 from seti_rf.sidebands import probe_sidebands
 from seti_rf.phase import probe_oqpsk, probe_psk
-from seti_rf.signal import rfi
+from seti_rf.signal import rfi, probe_structure
 from seti_rf.triage import VoltageHistory, VoltageRequest, VoltageStream
 
 GPS_CENTER = 1_575_420_000
@@ -37,6 +38,7 @@ def replay(path):
     stream = VoltageStream(**manifest["stream"])
     history = VoltageHistory(stream, manifest["capacity_samples"])
     probes = {
+        "waveform_structure": probe_structure,
         "gps_l1_ca": probe_gps,
         "modulation_decoders": probe_modulation,
         "blind_psk": probe_psk,
@@ -67,8 +69,11 @@ def replay(path):
             error = evidence.probe_error
             if name is not None and name not in probes:
                 error = f"unknown probe: {name!r}"
-            yield {"candidate": event, "lookup": evidence.status.value,
-                   "probe_result": evidence.probe_result, "probe_error": error}
+            record = {"candidate": event, "lookup": evidence.status.value,
+                      "probe_result": evidence.probe_result, "probe_error": error}
+            if name == "waveform_structure":
+                record["events"] = structure_events(evidence)
+            yield record
         else:
             raise ValueError(f"unknown event type: {event['type']!r}")
 
