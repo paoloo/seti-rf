@@ -15,7 +15,7 @@ are skipped.
 """
 from dataclasses import dataclass
 
-__all__ = ["CLASSIFICATION_COLORS", "DEFAULT_COLOR", "ScrollingWaterfall", "track_event"]
+__all__ = ["CLASSIFICATION_COLORS", "DEFAULT_COLOR", "ScrollingWaterfall", "track_event", "structure_events"]
 
 CLASSIFICATION_COLORS = {
     "human_made": [1.0, 0.62, 0.1, 1.0],
@@ -115,3 +115,27 @@ class ScrollingWaterfall:
                     result.append(box)
                     label = ""
         return result
+
+
+def structure_events(evidence):
+    """Return review labels for one requested region on its observation clock."""
+    from .voltage import LookupStatus
+    if evidence.status != LookupStatus.COMPLETE or evidence.probe_error or not evidence.probe_result:
+        return []
+    req = evidence.request
+    fs = req.stream.sample_rate_hz
+    h = evidence.probe_result
+    labels = []
+    sweep = h["sweep"] or h["masked_sweep"]
+    if sweep:
+        method = "sweep" if h["sweep"] else "masked sweep"
+        labels.append(f"{method} {sweep['slope_hz_s']:+.0f} Hz/s {1000*sweep['period_s']:.1f} ms")
+    if h["comb"]:
+        labels.append(f"comb {h['comb']['spacing_hz']:.2f} Hz")
+    if h["ofdm"]:
+        labels.append(f"OFDM-like {h['ofdm']['useful_samples']}+{h['ofdm']['prefix_samples']} samples")
+    if not labels:
+        return []
+    return [{"kind": " / ".join(labels), "source": "voltage_structure",
+             "candidate_id": req.candidate_id, "classification": "unknown", "priority": "review",
+             "regions": [[req.first_sample/fs, req.stop_sample/fs, req.low_hz/1e6, req.high_hz/1e6]]}]

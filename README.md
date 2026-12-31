@@ -380,3 +380,65 @@ stations or two feeds of the same antenna.
 - `qo100_frames(audio)` returns CRC-valid frame starts in seconds for
   the 400 bit/s P3-D beacon profile in 8 kHz real mono audio at 1500 Hz.
   This is a known-profile check. No telemetry content is returned.
+
+## Optional structure measurements for complex voltages
+
+Use `"probe": "waveform_structure"` on a candidate in a CF32 replay
+manifest. The result includes the original candidate, a probe result and
+an `events` list for CyberEther. A measurement never changes a decision.
+For an already channelized complex array use the direct API.
+
+```python
+from seti_rf.signal import measure_structure
+
+features = measure_structure(iq, sample_rate_hz=12000)
+sweep = features["sweep"] or features["masked_sweep"]
+if sweep:
+    print(sweep["slope_hz_s"], sweep["period_s"])
+```
+
+Use 4096 to 262144 finite complex samples. Start with a one-second
+window at 12 ksample/s. The thresholds were evaluated at that scale.
+Channelize wideband input first. The replay probe selects the requested
+RF band without changing the sample clock. Choose a sample rate close
+to the occupied bandwidth for OFDM.
+
+* A repeating sweep produces a tone in the product of a signal and its
+  delayed conjugate. The probe checks signed rates at three delays and
+  searches for cycles between 10 and 200 ms with at least three periods
+  in the window and at least four resolvable bins per cycle. The reported full-period span extrapolates the slope
+  and can exceed the recorded band. A separate retry masks dominant
+  lines on a copy. Harmonics can bias the period.
+* The comb search fits a grid to at least six narrow peaks present in
+  both halves and within 12 dB of the strongest component. Spacing must be at least eight FFT bins. The first offset
+  is relative to the center of the selected band.
+* The OFDM-like test measures local repetition of the cyclic prefix in
+  alternating symbols. It searches useful lengths of 16 through 1024
+  samples and guard fractions of 1/4, 1/8, 1/16 and 1/32 rounded to
+  whole samples, with at least four prefix samples. It needs about 20
+  symbols and skips strongly correlated or impulsive windows.
+
+The probe reports a dominant hypothesis. Sweep harmonics can mimic a
+comb. A clock match can occur for unrelated messages. Keep the original
+voltages and use the waveform or message probes for additional evidence.
+
+```python
+from seti_rf.signal import probe_structure
+from seti_rf.triage import compare_structure
+from seti_rf.cyberether import structure_events
+
+a = target_history.annotate(target_request, probe_structure)
+b = reference_history.annotate(reference_request, probe_structure)
+agreement = compare_structure(a, b)
+boxes = waterfall.boxes(now_s, structure_events(a))
+```
+
+Supply synchronized requests with the same RF interval, observation,
+polarization, sample rate and sample indices. For two stations, put each
+station identifier in the beam field and correct clocks and frequency
+grids beforehand. The comparison returns True for similar measured
+parameters, False for differing parameters, and None if either input
+lacks that measurement. Sweep tolerances are 10% in signed slope and
+3% in period. Comb tolerances are one bin in spacing and two bins in
+grid offset modulo spacing. OFDM requires both lengths to match.
+CyberEther boxes cover the requested window and retain review priority.
